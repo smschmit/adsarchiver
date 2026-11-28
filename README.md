@@ -65,6 +65,24 @@ Ads from account subsets are all archived (they're accounts you picked). Only th
 
 **To run a scan now:** **Actions → Daily ad archive → Run workflow**, then type the scan name.
 
+### Running on time
+
+GitHub often starts scheduled runs late, sometimes by hours (the first scheduled run, due 6:17am ET on Nov 28, started at 1:54pm). Two things handle this:
+
+- **A late run keeps the right date.** A scheduled run is dated by when it was due, not when it started, so a run that slips past midnight still counts as the day it belonged to.
+- **No scan runs twice for the same day.** Before starting, a scheduled run checks Ad Scan Runs for that day's row (for example `2026-11-28 Daily keyword search`). If the row is there, it stops without starting Apify. A failed run counts too, so a failure isn't retried automatically.
+
+That makes it safe to add a punctual outside scheduler and keep GitHub's schedule as a backup. Whichever starts first does the scan. The other does nothing.
+
+**To set up the outside scheduler** (any service that can send a timed web request, such as cron-job.org):
+
+1. On GitHub, create a fine-grained personal access token limited to this repo, with only **Actions: Read and write**.
+2. For each scan, add a job at the same UTC time as its `when` line that sends:
+   - `POST https://api.github.com/repos/smschmit/adsarchiver/actions/workflows/daily.yml/dispatches`
+   - Headers: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`
+   - Body: `{"ref": "<default branch>", "inputs": {"when": "17 11 * * *", "dry_run": "false"}}`
+3. When you add or change a scan, update the outside scheduler as well as `config.yaml` and `daily.yml`.
+
 ### Other changes
 
 - **Change search terms or filters:** edit `config.yaml`. The block and allow lists take exact page names, for when an advertiser is wrongly kept or dropped.

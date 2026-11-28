@@ -7,8 +7,16 @@ on:
     - cron: "17 11 * * *"     # Daily keyword search, 6:17am ET
     - cron: "13 14 * * 0"     # Weekly competitors, Sun 9:13am ET
     - cron: "13 14 30 11 *"   # Cyber Monday competitors, Nov 30 9:13am ET
+  # GitHub often starts the schedule above hours late. An outside scheduler can start the same
+  # scans on time with workflow_dispatch and the "when" input (see README, "Running on time").
+  # Whichever arrives second sees that day's Ad Scan Runs row and does nothing, so the GitHub
+  # schedule stays on as a backup.
   workflow_dispatch:
     inputs:
+      when:
+        description: "Run as if this schedule line fired (for the outside scheduler; leave blank otherwise)"
+        type: string
+        required: false
       scan:
         description: "Scan name from config.yaml"
         type: string
@@ -59,10 +67,10 @@ jobs:
           IN_DATASET: ${{ inputs.dataset }}
           IN_DATE: ${{ inputs.date }}
           IN_SCAN: ${{ inputs.scan }}
-          IN_WHEN: ${{ github.event.schedule }}
+          IN_WHEN: ${{ github.event.schedule || inputs.when }}
         run: |
           args=(run)
-          if [ -n "$IN_WHEN" ]; then args+=(--when "$IN_WHEN"); else args+=(--scan "${IN_SCAN:-Daily keyword search}"); fi
+          if [ -n "$IN_WHEN" ]; then args+=(--when "$IN_WHEN" --skip-if-done); else args+=(--scan "${IN_SCAN:-Daily keyword search}"); fi
           [ "$IN_DRY_RUN" = "true" ] && args+=(--dry-run)
           [ -n "$IN_DATASET" ] && args+=(--dataset "$IN_DATASET")
           [ -n "$IN_DATE" ] && args+=(--date "$IN_DATE")
