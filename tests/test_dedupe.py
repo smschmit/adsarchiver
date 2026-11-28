@@ -47,3 +47,27 @@ def test_drop_existing_by_any_version_id_or_hash(cfg, items):
     h = next(a.creative_hash for a in reps if a.page_name == "Northside Tutoring")
     fresh, skipped = drop_existing(reps, set(), {h})
     assert skipped == 1
+
+
+def test_same_headline_different_collation_ids_collapse():
+    from adsarchiver.models import Ad
+
+    def ecare(i, cid, n, body):
+        return Ad(ad_id=str(i), page_id="9", page_name="eCare Behavioral Health Institute", page_url=None,
+                  page_categories=[], headline="Free Children's Executive Function Masterclass. December 10.",
+                  body=body, cta=None, landing_url=None, library_url="", started=None, format="Video",
+                  platforms=[], media=[], collation_id=cid, collation_count=n)
+
+    ads = [ecare(1, "a", 6, "v1"), ecare(2, "b", 2, "v2"), ecare(3, "c", 3, "v3"), ecare(4, None, 1, "v4")]
+    reps, folded = collapse_versions(ads)
+    assert len(reps) == 1 and folded == 3
+    assert reps[0].versions == 6 + 2 + 3 + 1
+
+
+def test_short_generic_headline_does_not_merge():
+    from adsarchiver.models import Ad
+    mk = lambda i, body: Ad(ad_id=str(i), page_id="1", page_name="Acme", page_url=None, page_categories=[],
+                            headline="Learn more", body=body, cta=None, landing_url=None, library_url="",
+                            started=None, format="Image", platforms=[], media=[])
+    reps, _ = collapse_versions([mk(1, "SAT prep"), mk(2, "AP Physics")])
+    assert len(reps) == 2

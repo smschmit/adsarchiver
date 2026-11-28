@@ -20,11 +20,27 @@ def creative_hash(page_name: str, body: str) -> str:
     return h[:16]
 
 
-def _group_key(ad: Ad) -> str:
-    # Meta's own collationId groups versions of one ad; fall back to advertiser + text.
+def _keys(ad: Ad) -> list[str]:
+    """Any two ads sharing one of these keys are versions of the same ad."""
+    keys = [f"h:{ad.creative_hash}"]
     if ad.collation_id:
-        return f"c:{ad.collation_id}"
-    return f"h:{ad.creative_hash}"
+        keys.append(f"c:{ad.collation_id}")         # Meta's own grouping of versions
+    headline = _norm(ad.headline)
+    if len(headline) >= 12:                          # same advertiser + same distinctive headline
+        keys.append(f"t:{_norm(ad.page_name)}|{headline}")
+    return keys
+
+
+def _version_count(members: list[Ad]) -> int:
+    by_cid: dict[str, int] = {}
+    loose = 0
+    for m in members:
+        if m.collation_id:
+            by_cid[m.collation_id] = max(by_cid.get(m.collation_id, 0), m.collation_count,
+                                         sum(x.collation_id == m.collation_id for x in members))
+        else:
+            loose += max(1, m.collation_count)
+    return max(len(members), sum(by_cid.values()) + loose)
 
 
 def collapse_versions(ads: list[Ad], enabled: bool = True) -> tuple[list[Ad], int]:
@@ -35,22 +51,33 @@ def collapse_versions(ads: list[Ad], enabled: bool = True) -> tuple[list[Ad], in
     if not enabled:
         return ads, 0
 
-    # Two passes: first by collationId/hash, then merge groups sharing a creative hash.
-    groups: "OrderedDict[str, list[Ad]]" = OrderedDict()
-    for ad in ads:
-        groups.setdefault(_group_key(ad), []).append(ad)
-    by_hash: "OrderedDict[str, list[Ad]]" = OrderedDict()
-    for members in groups.values():
-        h = members[0].creative_hash
-        by_hash.setdefault(h, []).extend(members)
+    # Union-find over shared keys
+    parent = list(range(len(ads)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first_with: dict[str, int] = {}
+    for i, ad in enumerate(ads):
+        for k in _keys(ad):
+            if k in first_with:
+                parent[find(i)] = find(first_with[k])
+            else:
+                first_with[k] = i
+
+    groups: "OrderedDict[int, list[Ad]]" = OrderedDict()
+    for i, ad in enumerate(ads):
+        groups.setdefault(find(i), []).append(ad)
 
     reps, folded = [], 0
-    for members in by_hash.values():
+    for members in groups.values():
         members.sort(key=lambda a: (a.started or date.max, a.ad_id))
         rep = members[0]
         rep.other_versions = [m.ad_id for m in members[1:]]
-        rep.versions = max(len(members), max(m.collation_count for m in members))
-        # Union of tags across versions (versions can differ slightly in headline)
+        rep.versions = _version_count(members)
         for m in members[1:]:
             for t in m.tags:
                 if t not in rep.tags:

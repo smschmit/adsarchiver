@@ -38,7 +38,23 @@ notion:
 
 filters:
   # Exact page names (case-insensitive). Blocklist wins over everything.
-  blocklist_pages: []
+  # Seen in the Nov 27 test run: not competitors.
+  blocklist_pages:
+    - Maestrías Digitales
+    - Adams Map Of History
+    - Miko
+    - Explore Vienna VA
+    - Leaven Kids
+    - Limitless On Demand
+    - Royal Conservatoire of Scotland
+    - INTO Study Global
+    - TrueLearn
+    - Cortolab
+    - Zilentino.org
+    - Literary Lights
+    - Machamer Shellbey Scully
+    - "Smartieland Kempton, Edleen+Ext4: Preschool, Homeschool Tutoring, Aftercare"
+    - Columbia Business School
   allowlist_pages: []
 
   # Meta page categories that mark an education advertiser.
@@ -71,6 +87,17 @@ filters:
     - Fitness & Workouts
     - Sports Venue
     - Sports Club
+    - Sports Instruction
+    - Sports instruction
+    - Sports & Recreation
+    - Gymnastics
+    - Gymanastics
+    - Dentist
+    - Medical Service
+    - Toy Store
+    - Book
+    - Author
+    - Writer
     - Dance Studio
     - Restaurant
     - Health/beauty
@@ -105,6 +132,12 @@ filters:
     - 'med(ical)? school'
     - "now hiring|we're hiring|join our team|become a teacher|teaching fellow|apply to teach"
     - 'for therapists|\bCEUs?\b'
+    - '\bTEAS\b|\bHESI\b'
+    - 'teaching salary|replace your .{0,20}salary'
+    - 'coach(ing)? certification|certified .{0,40}coach|become a certified'
+    - 'free first chapter|new popular read|read (the )?(full story|now)'
+    - 'dental|implants?\b|dentist'
+    - 'board (exam|review)s?\b|\bMCAT\b'
 
   # Body/headline/page-name patterns that mark an education ad when the category is missing or vague.
   education_text_patterns:
@@ -115,10 +148,8 @@ filters:
     - 'college (admissions?|essay|application|consult)'
     - 'executive function'
     - 'study skills'
-    - '(?-i:\bSTEM\b)'
-    - 'coding (for|class)'
-    - '\b(math|algebra|geometry|calculus|physics|chemistry)\b'
     - '\bK-?12\b'
+    - '(math|science|coding|STEM) (tutor|class(es)?|camp|program) for (kids|students|teens)'
 
 # Tags written to the Notion "Tags" field. Names must match the Notion options exactly.
 tags:

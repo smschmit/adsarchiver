@@ -42,7 +42,14 @@ class Config:
 def load_config(path: str | Path = "config.yaml") -> Config:
     raw = yaml.safe_load(Path(path).read_text())
     a, ar, n, f = raw["apify"], raw["archive"], raw["notion"], raw["filters"]
-    lower = lambda xs: {x.strip().lower() for x in (xs or [])}
+    def lower(xs):
+        out = set()
+        for x in xs or []:
+            if not isinstance(x, str):
+                raise ValueError(f"config.yaml: list entry {x!r} is not plain text. "
+                                 "Put quotes around names that contain a colon.")
+            out.add(x.strip().lower())
+        return out
     filters = FilterConfig(
         blocklist_pages=lower(f.get("blocklist_pages")),
         allowlist_pages=lower(f.get("allowlist_pages")),

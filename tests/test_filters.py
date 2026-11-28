@@ -1,3 +1,4 @@
+from pathlib import Path
 from adsarchiver.filters import apply_filters, classify, tag
 from adsarchiver.models import Ad
 from adsarchiver.normalize import normalize_items
@@ -86,3 +87,37 @@ def test_tag_names_match_notion_options(cfg):
     notion_options = {"AP/STEM", "EF/study skills", "Boston/MA/NY", "Homeschool group", "Guarantee",
                       "January start", "Limited spots", "Has price", "Test prep", "Admissions"}
     assert set(cfg.filters.tags) <= notion_options
+
+
+# Junk that slipped through the first live dry run (Nov 27 dataset), with its real categories.
+JUNK_NOV27 = [
+    ("GForce Gymnastics & Parkour Shakopee", ["Gymanastics", "Sports Instruction", "Sports & Recreation"],
+     "Homeschool gymnastics classes for kids"),
+    ("Efficient Coach", ["Website"], "Black Friday: become a certified ADHD coach. Executive function training."),
+    ("Prepia", ["Education website"], "ATI TEAS exam prep 2026 - 2027. Pass the TEAS."),
+    ("Literary Lights", ["Literary Arts"], "Free first chapter. Her tutor had a secret."),
+    ("The Teacher Project", ["Education Service"], "Replace your teaching salary in 90 days! Math teachers wanted."),
+    ("Limitless On Demand", ["Dentist", "Education website"], "Mastering immediate implants waitlist"),
+    ("Miko", ["Toy Store"], "Miko Mini bundle: the AI robot that teaches STEM and coding"),
+]
+
+
+def test_live_run_junk_is_dropped(cfg):
+    for name, cats, body in JUNK_NOV27:
+        assert not classify(make(name, cats, body=body), cfg.filters).keep, name
+
+
+def test_generic_subject_words_no_longer_rescue(cfg):
+    assert not classify(make("Random Page", ["Website"], body="Learn math with our app"), cfg.filters).keep
+    assert classify(make("Random Page", ["Website"], body="Math tutoring for middle schoolers"), cfg.filters).keep
+    assert classify(make("Random Page", [], body="Coding classes for kids this winter"), cfg.filters).keep
+
+
+def test_non_string_list_entry_gives_clear_error(tmp_path):
+    import pytest
+    from adsarchiver.config import load_config
+    src = (Path(__file__).resolve().parent.parent / "config.yaml").read_text()
+    bad = src.replace("    - Miko\n", "    - Bad Name: With Colon\n")
+    p = tmp_path / "c.yaml"; p.write_text(bad)
+    with pytest.raises(ValueError, match="colon"):
+        load_config(p)

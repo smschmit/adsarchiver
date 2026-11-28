@@ -8,13 +8,12 @@ Design details: [docs/BUILD_SPEC.md](docs/BUILD_SPEC.md).
 
 ## One-time setup (about 15 minutes)
 
-### 1. Notion integration
+### 1. Notion connection
 
-1. Go to **notion.so/profile/integrations** and click **New integration**.
-2. Name it `Ads Archiver`, pick your workspace, and choose type **Internal**.
-3. Under **Capabilities**, tick **Read content** and **Insert content**. It doesn't need Update or Delete, or any user or comment access.
-4. Copy the **Internal Integration Secret**.
-5. In Notion, open **Organizations** (the page that holds the ad databases), click **⋯ → Connections → Ads Archiver**. That gives it access to **Competitor Ad Archive**, **Ad Scan Runs** and the **Organizations** database underneath. If any of the three aren't under that page, connect them individually.
+1. Go to **notion.so/profile/integrations** and create a new connection named `AdsArchiver` in **Boston Private Tutors Workspace**, with **API token** as the authentication method.
+2. In its access settings, turn on **Read content** and **Insert content**. It doesn't need update, delete, comments or user info.
+3. Copy the token.
+4. Give it access to the **Organizations** page (HQ → All The Databases (that are private) → Organizations). Either use **Access → Edit access** on the connection and search for "Organizations", or open that page in Notion and go to **⋯ → Connections → AdsArchiver**. That covers **Competitor Ad Archive**, **Ad Scan Runs** and the **Organizations** database. If this step is skipped, runs fail with "Could not find database… shared with your integration".
 
 ### 2. Apify token
 
@@ -32,8 +31,9 @@ In this repo on GitHub, go to **Settings → Secrets and variables → Actions �
 ### 4. Test it
 
 1. Go to **Actions → Daily ad archive → Run workflow**. Leave **Dry run** ticked and click **Run workflow**.
-2. When it finishes, open the run and read the last lines of the **Archive ads** step. They list what it would have saved. Nothing gets written to Notion.
-3. Run it again with **Dry run** unticked. Check the new rows in Competitor Ad Archive and the row in Ad Scan Runs.
+2. Optional: put `INTgOqihOchkj6uWz` (the Nov 27 dataset) in **dataset** so the test reuses old data instead of paying for a new Apify run.
+3. When it finishes, open the run and read the last lines of the **Archive ads** step. They list what it would have saved. Nothing gets written to Notion.
+4. Run it again with **Dry run** unticked. Check the new rows in Competitor Ad Archive and the row in Ad Scan Runs.
 
 The daily schedule (6:17am ET) only runs from the repo's **default branch**, so the code needs to be on that branch.
 
