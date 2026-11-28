@@ -78,8 +78,9 @@ def load_apify(raw_dir: Path, token: str | None) -> tuple[list, list, date]:
 
 def ocr_one(path: Path) -> str:
     try:
+        # One thread per process: parallel tesseracts with OpenMP threads thrash the CPU badly.
         out = subprocess.run(["tesseract", str(path), "stdout", "--psm", "3"], capture_output=True,
-                             text=True, timeout=120).stdout
+                             text=True, timeout=120, env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
     except (subprocess.SubprocessError, FileNotFoundError):
         return ""
     lines = [re.sub(r"\s+", " ", ln).strip() for ln in out.splitlines()]
@@ -88,9 +89,13 @@ def ocr_one(path: Path) -> str:
 
 def run_ocr(rows: list[dict], root: Path) -> None:
     todo = [r for r in rows if r["status"] == "ok" and r["local_path"] and not r.get("ocr_text")]
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        for r, text in zip(todo, ex.map(lambda r: ocr_one(root / r["local_path"]), todo)):
+    workers = os.cpu_count() or 2
+    print(f"OCR: {len(todo)} images, {workers} at a time", flush=True)
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for i, (r, text) in enumerate(zip(todo, ex.map(lambda r: ocr_one(root / r["local_path"]), todo)), 1):
             r["ocr_text"] = text
+            if i % 50 == 0 or i == len(todo):
+                print(f"OCR: {i}/{len(todo)} done", flush=True)
 
 
 # ---------- shaping ----------
