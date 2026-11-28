@@ -120,10 +120,14 @@ def archive_properties(ad: Ad, files: list[UploadedFile], org_page_id: str | Non
     return props
 
 
+def run_title(run_date, scan: str | None, dry_run: bool = False) -> str:
+    return f"{run_date.isoformat()} {scan or 'scan'}" + (" (dry run)" if dry_run else "")
+
+
 def run_properties(s: RunSummary) -> dict:
     lines = [f"{a.ad.page_name}: {a.ad.headline or ad_title(a.ad)}" + (f" ({a.notion_url})" if a.notion_url else "")
              for a in s.archived]
-    title = f"{s.run_date.isoformat()} {s.scan or 'scan'}" + (" (dry run)" if s.dry_run else "")
+    title = run_title(s.run_date, s.scan, s.dry_run)
     props = {
         "Run": {"title": rich_text(title)},
         "Run Date": {"date": {"start": s.run_date.isoformat()}},
@@ -223,6 +227,11 @@ class Notion:
                 hashes.add(h)
             ids.update(_ad_id_re.findall(plain_text(p.get("Notes"))))
         return ids, hashes
+
+    def run_exists(self, runs_ds: str, title: str) -> bool:
+        """True if Ad Scan Runs already has a row with this exact title (any status)."""
+        rows = self.query_all(runs_ds, ["Run"], {"property": "Run", "title": {"equals": title}})
+        return next(iter(rows), None) is not None
 
     def organizations(self, org_ds: str) -> list[OrgRow]:
         rows = []
