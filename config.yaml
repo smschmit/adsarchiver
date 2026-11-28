@@ -155,7 +155,7 @@ filters:
 tags:
   AP/STEM: ['(?-i:\bAP\b)', 'calculus', 'physics', 'chemistry', 'biology', '(?-i:\bSTEM\b)', 'coding', 'computer science', 'algebra', 'geometry', '\bmath']
   EF/study skills: ['executive function', 'study skills', '(?-i:\bADHD\b)', 'time management', 'metacognit', 'organization skills', 'procrastinat']
-  Boston/MA/NY: ['boston', 'massachusetts', 'cambridge, ?ma', 'brookline', 'newton, ?ma', 'wellesley', 'lexington, ?ma', 'new york', '(?-i:\bNYC\b)', 'manhattan', 'brooklyn', 'westchester', 'long island']
+  Boston/MA/NY: ['boston', 'massachusetts', '(?-i:,\s?(MA|NY)\b)', '(?-i:\bMass\.)', 'cambridge, ?ma', 'brookline', 'newton, ?ma', 'wellesley', 'lexington, ?ma', 'new york', '(?-i:\bNYC\b)', 'manhattan', 'brooklyn', 'westchester', 'long island']
   Homeschool group: ['homeschool.{0,80}(class|group|cohort|co-?op|small group)', '(class|group|cohort|co-?op|small group).{0,80}homeschool']
   Guarantee: ['guarantee']
   January start: ['\bjanuary\b', '\bjan\.? ?\d', 'new year', 'spring semester', 'winter term']

@@ -121,3 +121,9 @@ def test_non_string_list_entry_gives_clear_error(tmp_path):
     p = tmp_path / "c.yaml"; p.write_text(bad)
     with pytest.raises(ValueError, match="colon"):
         load_config(p)
+
+
+def test_ma_ny_state_abbrev_tag(cfg):
+    assert "Boston/MA/NY" in tag(make("Code Ninjas", [], headline="Free Trial in Medfield, MA"), cfg.filters)
+    assert "Boston/MA/NY" in tag(make("X", [], body="Classes in Scarsdale, NY"), cfg.filters)
+    assert "Boston/MA/NY" not in tag(make("X", [], body="She has an MA in education"), cfg.filters)
