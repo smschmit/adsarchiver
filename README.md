@@ -1,8 +1,8 @@
 # Ads Archiver
 
-Every morning this saves competitor education ads from the Meta Ad Library into the Notion **Competitor Ad Archive**. Each ad gets its full text and permanent copies of its images and video. A summary row goes into **Ad Scan Runs** in Notion.
+This saves competitor education ads from the Meta Ad Library into the Notion **Competitor Ad Archive**, on a schedule you set in `config.yaml`. Each ad gets its full text and permanent copies of its images and video. Each run adds a summary row to **Ad Scan Runs** in Notion. For account checks, that row's page body lists every page checked and how many active ads it had.
 
-There's no AI in this job. It costs only the Apify run, capped at $0.40 a day (usually about $0.25). Claude's daily scan reads what this saved and writes the analysis.
+There's no AI in this job. It costs only the Apify runs, each one hard-capped. All Meta ad scraping happens here. Claude's scheduled tasks read what this saved and write the analysis.
 
 Design details: [docs/BUILD_SPEC.md](docs/BUILD_SPEC.md).
 
@@ -35,9 +35,37 @@ In this repo on GitHub, go to **Settings → Secrets and variables → Actions �
 3. When it finishes, open the run and read the last lines of the **Archive ads** step. They list what it would have saved. Nothing gets written to Notion.
 4. Run it again with **Dry run** unticked. Check the new rows in Competitor Ad Archive and the row in Ad Scan Runs.
 
-The daily schedule (6:17am ET) only runs from the repo's **default branch**, so the code needs to be on that branch.
+The schedule only runs from the repo's **default branch**, so the code needs to be on that branch.
 
 ## Everyday use
+
+### Scans: when to run and what to check
+
+Each scan in `config.yaml` says only two things: **when** it runs and **which subsets** of accounts it checks.
+
+```yaml
+scans:
+  - name: Weekly competitors
+    when: "13 14 * * 0"        # Sun 9:13am ET (UTC cron)
+    check: [all_competitors]
+```
+
+The subsets you can check:
+
+| Subset | What it checks | Apify runs |
+|---|---|---|
+| `keyword_search` | The daily search terms across all advertisers, filtered to education ads | 1 (cap $0.40) |
+| `all_competitors` | Every Organizations row with **Competitor** ticked and a Facebook URL | 1 per 20 pages (cap $0.25 each) |
+| `core_watchlist` | Competitors whose Notes say "Metricool watchlist" and "Core" | 1 per 20 pages |
+| any you add | `kind: organizations` narrowed by `competitor`, `notes_contains` or `names`; or `kind: pages` with a list of Facebook URLs | 1 per 20 pages |
+
+Ads from account subsets are all archived (they're accounts you picked). Only the blocklist applies to them. The education filter applies only to keyword search.
+
+**To add or change a scan:** edit `config.yaml`, and copy its `when` line into `.github/workflows/daily.yml` under `schedule:`. The tests fail if the two don't match. Use `until: YYYY-MM-DD` for one-off dates so they don't repeat next year. A scan's total Apify spend is capped by `max_charge_per_scan_usd` ($1.50).
+
+**To run a scan now:** **Actions → Daily ad archive → Run workflow**, then type the scan name.
+
+### Other changes
 
 - **Change search terms or filters:** edit `config.yaml`. The block and allow lists take exact page names, for when an advertiser is wrongly kept or dropped.
 - **Failures:** GitHub emails you if a run fails. The Ad Scan Runs row also shows status (Succeeded / Partial / Failed), errors and a link to the log.
@@ -46,7 +74,7 @@ The daily schedule (6:17am ET) only runs from the repo's **default branch**, so 
 ## What it never does
 
 - It never edits or deletes Notion rows. It only creates new ones.
-- It never starts more than one Apify run per job, and it never raises the $0.40 cap.
+- It never retries an Apify run, and every run has a hard cost cap. A scan's total spend is capped too.
 - It never creates Organizations rows. Unmatched advertisers go in Notes.
 
 ## Local development

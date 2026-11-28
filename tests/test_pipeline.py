@@ -6,7 +6,7 @@ import pytest
 
 from adsarchiver import pipeline
 from adsarchiver.media import LocalFile, sniff
-from adsarchiver.models import UploadedFile
+from adsarchiver.models import OrgRow, UploadedFile
 from adsarchiver.notion import Notion
 
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 100
@@ -30,14 +30,14 @@ class FakeNotion:
     def existing_archive_keys(self, ds):
         return self.existing_ids, set()
 
-    def organizations_index(self, ds):
-        return {}, {"northsidetutoring": "org-northside"}
+    def organizations(self, ds):
+        return [OrgRow("org-northside", "Northside Tutoring", None)]
 
     def upload_file(self, f: LocalFile):
         self.uploads.append(f.filename)
         return UploadedFile(f.role, f.filename, f.content_type, f"up-{len(self.uploads)}")
 
-    def create_page(self, ds, props):
+    def create_page(self, ds, props, children=None):
         ad_id = "".join(t["text"]["content"] for t in props.get("Ad ID", {}).get("rich_text", []))
         if self.fail_ad and ad_id == self.fail_ad:
             raise RuntimeError("notion said no")
@@ -67,7 +67,7 @@ def fake_env(monkeypatch, tmp_path, items):
 
 def run_with(monkeypatch, cfg, fake_env, tmp_path, notion, dry_run=False):
     monkeypatch.setattr(pipeline, "Notion", lambda token: notion)
-    return pipeline.run(cfg, dry_run=dry_run, input_file=str(fake_env), out_dir=tmp_path / "out",
+    return pipeline.run(cfg, cfg.scans[0], dry_run=dry_run, input_file=str(fake_env), out_dir=tmp_path / "out",
                         run_date=date(2026, 11, 28))
 
 
@@ -179,4 +179,5 @@ def test_apify_cap_in_request():
 
 
 def test_resolve_input_yesterday(cfg):
-    assert pipeline.resolve_input(cfg, date(2026, 12, 1))["onlyAdsNewerThan"] == "2026-11-30"
+    sub = cfg.subsets["keyword_search"]
+    assert pipeline.resolve_input(sub, date(2026, 12, 1))["onlyAdsNewerThan"] == "2026-11-30"

@@ -14,7 +14,7 @@ import requests
 
 from .http import RateLimiter, request
 from .media import LocalFile
-from .models import Ad, RunSummary, UploadedFile
+from .models import Ad, OrgRow, RunSummary, UploadedFile
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ def notes_text(ad: Ad, linked: bool, file_failures: list[str]) -> str:
     parts = []
     if not linked:
         parts.append(ad.page_name)
-    parts.append("Auto-archived by daily scan")
+    parts.append("Auto-archived by adsarchiver")
     if ad.other_versions:
         parts.append(f"Also running as {len(ad.other_versions)} other version(s): {', '.join(ad.other_versions)}")
     if file_failures:
@@ -123,7 +123,7 @@ def archive_properties(ad: Ad, files: list[UploadedFile], org_page_id: str | Non
 def run_properties(s: RunSummary) -> dict:
     lines = [f"{a.ad.page_name}: {a.ad.headline or ad_title(a.ad)}" + (f" ({a.notion_url})" if a.notion_url else "")
              for a in s.archived]
-    title = f"{s.run_date.isoformat()} scan" + (" (dry run)" if s.dry_run else "")
+    title = f"{s.run_date.isoformat()} {s.scan or 'scan'}" + (" (dry run)" if s.dry_run else "")
     props = {
         "Run": {"title": rich_text(title)},
         "Run Date": {"date": {"start": s.run_date.isoformat()}},
@@ -144,6 +144,36 @@ def run_properties(s: RunSummary) -> dict:
     if s.log_url:
         props["Log URL"] = {"url": s.log_url}
     return props
+
+
+def _para(text: str) -> dict:
+    return {"object": "block", "type": "paragraph", "paragraph": {"rich_text": rich_text(text)}}
+
+
+def _bullet(text: str) -> dict:
+    return {"object": "block", "type": "bulleted_list_item", "bulleted_list_item": {"rich_text": rich_text(text)}}
+
+
+def _heading(text: str) -> dict:
+    return {"object": "block", "type": "heading_2", "heading_2": {"rich_text": rich_text(text)}}
+
+
+def run_children(s: RunSummary) -> list[dict]:
+    """Page body for the Ad Scan Runs row: which accounts were checked and how many ads each had."""
+    blocks = [_para(f"Scan: {s.scan or 'scan'}. Subsets: {', '.join(s.subsets) or 'n/a'}.")]
+    by_subset: dict[str, list] = {}
+    for c in s.page_checks:
+        by_subset.setdefault(c.subset, []).append(c)
+    for subset, checks in by_subset.items():
+        running = sum(1 for c in checks if c.active_ads)
+        blocks.append(_heading(f"Pages checked: {subset} ({running} of {len(checks)} running ads)"))
+        for c in sorted(checks, key=lambda c: (-c.active_ads, c.name.lower())):
+            n = f"{c.active_ads}+" if c.cap is not None and c.active_ads >= c.cap else str(c.active_ads)
+            blocks.append(_bullet(f"{c.name}: {n} active ads" if c.active_ads else f"{c.name}: none"))
+    if s.apify_notes:
+        blocks.append(_heading("Apify notes"))
+        blocks.extend(_bullet(n) for n in s.apify_notes)
+    return blocks[:100]   # Notion's per-request block limit
 
 
 # ---------- client ----------
@@ -194,18 +224,18 @@ class Notion:
             ids.update(_ad_id_re.findall(plain_text(p.get("Notes"))))
         return ids, hashes
 
-    def organizations_index(self, org_ds: str) -> tuple[dict[str, str], dict[str, str]]:
-        """Returns (normalized Facebook URL -> page id, normalized name -> page id)."""
-        by_url, by_name = {}, {}
-        for page in self.query_all(org_ds, ["Name", "Facebook URL"]):
+    def organizations(self, org_ds: str) -> list[OrgRow]:
+        rows = []
+        for page in self.query_all(org_ds, ["Name", "Facebook URL", "Competitor", "Notes"]):
             p = page.get("properties", {})
-            key = norm_fb_url((p.get("Facebook URL") or {}).get("url"))
-            if key:
-                by_url.setdefault(key, page["id"])
-            name = norm_name(plain_text(p.get("Name")))
-            if name:
-                by_name.setdefault(name, page["id"])
-        return by_url, by_name
+            rows.append(OrgRow(
+                page_id=page["id"],
+                name=plain_text(p.get("Name")).strip(),
+                facebook_url=((p.get("Facebook URL") or {}).get("url") or "").strip() or None,
+                competitor=bool((p.get("Competitor") or {}).get("checkbox")),
+                notes=plain_text(p.get("Notes")),
+            ))
+        return rows
 
     # --- writes (create only) ---
 
@@ -230,11 +260,44 @@ class Notion:
             self._req("POST", f"/file_uploads/{fu['id']}/complete", json={})
         return UploadedFile(f.role, f.filename, f.content_type, fu["id"])
 
-    def create_page(self, data_source_id: str, properties: dict) -> dict:
-        return self._req("POST", "/pages", json={
-            "parent": {"type": "data_source_id", "data_source_id": data_source_id},
-            "properties": properties,
-        })
+    def create_page(self, data_source_id: str, properties: dict, children: list[dict] | None = None) -> dict:
+        body = {"parent": {"type": "data_source_id", "data_source_id": data_source_id}, "properties": properties}
+        if children:
+            body["children"] = children
+        return self._req("POST", "/pages", json=body)
+
+
+def organizations_index(rows: list[OrgRow]) -> tuple[dict[str, str], dict[str, str]]:
+    """Returns (normalized Facebook URL -> page id, normalized name -> page id)."""
+    by_url, by_name = {}, {}
+    for r in rows:
+        key = norm_fb_url(r.facebook_url)
+        if key:
+            by_url.setdefault(key, r.page_id)
+        name = norm_name(r.name)
+        if name:
+            by_name.setdefault(name, r.page_id)
+    return by_url, by_name
+
+
+def select_organizations(rows: list[OrgRow], *, competitor: bool | None, notes_contains: list[str],
+                         names: list[str]) -> list[OrgRow]:
+    """Rows for an organizations subset. Rows without a usable Facebook URL are skipped."""
+    wanted = {norm_name(n) for n in names}
+    out, seen = [], set()
+    for r in sorted(rows, key=lambda r: r.name.lower()):
+        key = norm_fb_url(r.facebook_url)
+        if not key or key in seen:
+            continue
+        if competitor is not None and r.competitor != competitor:
+            continue
+        if any(n.lower() not in r.notes.lower() for n in notes_contains):
+            continue
+        if wanted and norm_name(r.name) not in wanted:
+            continue
+        seen.add(key)
+        out.append(r)
+    return out
 
 
 def match_org(ad: Ad, by_url: dict[str, str], by_name: dict[str, str]) -> str | None:

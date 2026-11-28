@@ -1,6 +1,8 @@
 """CLI.
 
-  python -m adsarchiver run                      # daily job
+  python -m adsarchiver run                      # first scan in config.yaml
+  python -m adsarchiver run --scan "Weekly competitors"
+  python -m adsarchiver run --when "13 14 * * 0" # the scan with this cron (used by the scheduled workflow)
   python -m adsarchiver run --dry-run            # no Notion writes
   python -m adsarchiver run --dataset <id>       # reprocess an existing Apify dataset (no new run)
   python -m adsarchiver run --input-file x.json  # offline, from a saved list of Apify items
@@ -13,7 +15,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from .config import load_config
+from .config import load_config, select_scan
+from .pipeline import today_et
 from .pipeline import run
 
 
@@ -22,6 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="scrape, filter and archive")
     r.add_argument("--config", default="config.yaml")
+    r.add_argument("--scan", help="scan name from config.yaml")
+    r.add_argument("--when", help="cron line that fired; picks the scan with that 'when'")
     r.add_argument("--dry-run", action="store_true", help="read only; never writes to Notion")
     r.add_argument("--dataset", help="process this Apify dataset instead of starting a new run")
     r.add_argument("--input-file", help="process a local JSON list of Apify items")
@@ -36,10 +41,18 @@ def main(argv: list[str] | None = None) -> int:
     if a.dataset and a.input_file:
         p.error("use --dataset or --input-file, not both")
 
+    if a.scan and a.when:
+        p.error("use --scan or --when, not both")
     cfg = load_config(a.config)
-    s = run(cfg, dry_run=a.dry_run, dataset_id=a.dataset, input_file=a.input_file,
+    scan = select_scan(cfg, name=a.scan, when=a.when)
+    run_date = date.fromisoformat(a.date) if a.date else today_et()
+    if scan.until and run_date > scan.until and a.when:
+        print(f"Scan {scan.name!r} ended on {scan.until}; nothing to do.")
+        return 0
+    print(f"Scan: {scan.name} (checks {', '.join(scan.check)})")
+    s = run(cfg, scan, dry_run=a.dry_run, dataset_id=a.dataset, input_file=a.input_file,
             download_media=not a.no_media, out_dir=Path(a.out),
-            run_date=date.fromisoformat(a.date) if a.date else None)
+            run_date=run_date)
 
     print(f"\n{s.run_date} {s.status}{' (dry run)' if s.dry_run else ''}: fetched {s.fetched}, kept {s.kept}, "
           f"dropped {s.dropped}, collapsed {s.collapsed}, already archived {s.already_archived}, "
@@ -47,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
           f"Apify ${s.apify_cost_usd or 0:.2f}")
     for x in s.archived:
         print(f"  - {x.ad.page_name}: {x.ad.headline or x.ad.body[:60]!r} [{', '.join(x.ad.tags)}] v{x.ad.versions}")
+    for c in s.page_checks:
+        print(f"  page {c.subset} / {c.name}: {c.active_ads} active ads")
+    for n in s.apify_notes:
+        print(f"Apify: {n}")
     if s.unrecognized_pages:
         print("Unrecognized (dropped) pages: " + ", ".join(s.unrecognized_pages))
     for e in s.errors:

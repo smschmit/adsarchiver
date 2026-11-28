@@ -45,6 +45,15 @@ class Ad:
 
 
 @dataclass
+class OrgRow:
+    page_id: str
+    name: str
+    facebook_url: str | None
+    competitor: bool = False
+    notes: str = ""
+
+
+@dataclass
 class UploadedFile:
     role: str
     filename: str
@@ -60,8 +69,22 @@ class ArchivedAd:
 
 
 @dataclass
+class PageCheck:
+    """One account a page-based subset asked Apify about."""
+    subset: str
+    name: str
+    url: str
+    active_ads: int = 0          # items returned; equal to maxAds means "at least this many"
+    cap: int | None = None
+
+
+@dataclass
 class RunSummary:
     run_date: date
+    scan: str = ""
+    subsets: list[str] = field(default_factory=list)
+    page_checks: list[PageCheck] = field(default_factory=list)
+    apify_notes: list[str] = field(default_factory=list)
     status: str = "Succeeded"            # Succeeded | Partial | Failed
     apify_run_id: str | None = None
     apify_cost_usd: float | None = None
@@ -80,6 +103,14 @@ class RunSummary:
     def to_dict(self) -> dict:
         return {
             "run_date": self.run_date.isoformat(),
+            "scan": self.scan,
+            "subsets": self.subsets,
+            "pages_checked": [
+                {"subset": c.subset, "name": c.name, "url": c.url, "active_ads": c.active_ads,
+                 "at_cap": c.cap is not None and c.active_ads >= c.cap}
+                for c in self.page_checks
+            ],
+            "apify_notes": self.apify_notes,
             "status": self.status,
             "dry_run": self.dry_run,
             "apify_run_id": self.apify_run_id,
