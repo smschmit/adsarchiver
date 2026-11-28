@@ -1,30 +1,118 @@
 # Ads Archiver settings. Edit this file to change what gets searched and archived.
 # Regex patterns are case-insensitive. Wrap a pattern in (?-i:...) to make it case-sensitive.
 
+# ---------------------------------------------------------------------------
+# SCANS: when to run, and which subsets of accounts to check.
+# This is the only part you normally edit to change the schedule.
+#
+#   when:  a UTC cron line (GitHub only speaks UTC). ET = UTC-5 in winter, UTC-4 in summer.
+#          Copy the same line into .github/workflows/daily.yml under "schedule:".
+#          A test fails if the two lists don't match.
+#   check: one or more subset names from SUBSETS below.
+#   until: optional last date (America/New_York). After it, the scan does nothing,
+#          so one-off crons like "29-30 11" don't fire again next year.
+# ---------------------------------------------------------------------------
+scans:
+  - name: Daily keyword search
+    when: "17 11 * * *"             # 6:17am ET daily
+    check: [keyword_search]
+
+  - name: Weekly competitors
+    when: "13 14 * * 0"             # Sun 9:13am ET, ahead of the 7:43pm weekly competitor refresh
+    check: [all_competitors]
+
+  - name: Cyber Monday competitors
+    when: "13 14 30 11 *"           # Mon Nov 30 9:13am ET, ahead of the 1:37pm BF wrap-up
+    check: [all_competitors]
+    until: 2026-11-30
+
+  # Every 12 hours, Sat Nov 28 7:23pm ET through Tue Dec 1 7:23pm ET (7 runs).
+  # Three crons because a cron can't span a month boundary with different hours.
+  - name: 12-hour competitors (Nov)
+    when: "23 0,12 29-30 11 *"      # Sat Nov 28 7:23pm ET to Mon Nov 30 7:23am ET
+    check: [all_competitors]
+    until: 2026-12-01
+
+  - name: 12-hour competitors (Dec 1)
+    when: "23 0,12 1 12 *"          # Mon Nov 30 7:23pm ET, Tue Dec 1 7:23am ET
+    check: [all_competitors]
+    until: 2026-12-01
+
+  - name: 12-hour competitors (last)
+    when: "23 0 2 12 *"             # Tue Dec 1 7:23pm ET (last run)
+    check: [all_competitors]
+    until: 2026-12-01
+
+# ---------------------------------------------------------------------------
+# SUBSETS: named groups of accounts a scan can check. Add new ones any time.
+#
+#   kind: keywords       Meta Ad Library keyword search across all advertisers.
+#                        Results go through the education filter below.
+#   kind: organizations  Facebook pages taken from the Notion Organizations database.
+#                        Optional narrowing: competitor (true/false), notes_contains (all must
+#                        appear in Notes), names (exact Organization names).
+#   kind: pages          A hand-written list of Facebook page URLs.
+#
+#   Ads from organizations/pages subsets are archived without the education filter
+#   (they're accounts you chose); the blocklist still applies.
+#
+#   max_charge_usd: hard Apify cap for each run. Page subsets need one run per 20 pages
+#   (an actor limit), so 51 pages = 3 runs = at most 3 x the cap.
+# ---------------------------------------------------------------------------
+subsets:
+  keyword_search:
+    kind: keywords
+    max_charge_usd: 0.40
+    input:
+      searchQueries:
+        - tutoring
+        - online tutoring
+        - math tutor
+        - SAT prep
+        - ACT prep
+        - test prep
+        - AP exam prep
+        - college admissions consulting
+        - homeschool classes
+        - executive function coaching
+        - STEM classes for kids
+        - study skills
+      country: US
+      activeStatus: active
+      searchType: keyword_unordered
+      sortBy: recent
+      maxAds: 40                    # per search query
+      onlyAdsNewerThan: yesterday   # "yesterday" = the day before the run date (America/New_York)
+
+  all_competitors:
+    kind: organizations
+    competitor: true                # every Organizations row with Competitor ticked and a Facebook URL
+    max_charge_usd: 0.25
+    input: &page_input
+      country: US
+      activeStatus: active
+      sortBy: recent
+      maxAds: 25                    # per page; a page showing 25 may have more
+
+  core_watchlist:
+    kind: organizations
+    competitor: true
+    notes_contains: [Metricool watchlist, Core]
+    max_charge_usd: 0.25
+    input: *page_input
+
+  # Example of a hand-written list (uncomment and add to a scan's check list to use):
+  # boston_shortlist:
+  #   kind: pages
+  #   pages:
+  #     - https://www.facebook.com/examplepage
+  #   max_charge_usd: 0.25
+  #   input: *page_input
+
 apify:
   actor: automation-lab~facebook-ads-library
-  max_total_charge_usd: 0.40        # hard cap sent with every run; never raise without checking cost
   poll_timeout_minutes: 20
-  input:
-    searchQueries:
-      - tutoring
-      - online tutoring
-      - math tutor
-      - SAT prep
-      - ACT prep
-      - test prep
-      - AP exam prep
-      - college admissions consulting
-      - homeschool classes
-      - executive function coaching
-      - STEM classes for kids
-      - study skills
-    country: US
-    activeStatus: active
-    searchType: keyword_unordered
-    sortBy: recent
-    maxAds: 40                      # per search query
-    onlyAdsNewerThan: yesterday     # "yesterday" = the day before the run date (America/New_York)
+  max_charge_per_scan_usd: 1.50     # all runs in one scan together; the loader refuses more than $2
 
 archive:
   max_ads_per_run: 200              # safety valve

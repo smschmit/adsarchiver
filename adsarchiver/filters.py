@@ -63,3 +63,15 @@ def apply_filters(ads: list[Ad], f: FilterConfig) -> tuple[list[Ad], list[Ad], l
             if r.reason == "unrecognized" and ad.page_name not in unrecognized:
                 unrecognized.append(ad.page_name)
     return kept, dropped, unrecognized
+
+
+def apply_blocklist(ads: list[Ad], f: FilterConfig) -> tuple[list[Ad], list[Ad]]:
+    """For accounts chosen by name (competitors, watchlists): keep everything except blocklisted pages."""
+    kept, dropped = [], []
+    for ad in ads:
+        if ad.page_name.strip().lower() in f.blocklist_pages:
+            dropped.append(ad)
+        else:
+            ad.tags = tag(ad, f)
+            kept.append(ad)
+    return kept, dropped

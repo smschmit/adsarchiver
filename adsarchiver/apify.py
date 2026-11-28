@@ -1,4 +1,4 @@
-"""Apify REST client: one capped run per day, then read the dataset."""
+"""Apify REST client: capped runs, each started exactly once, then read the dataset."""
 from __future__ import annotations
 
 import logging
@@ -27,6 +27,7 @@ class RunResult:
     dataset_id: str
     cost_usd: float | None
     partial: bool
+    status_message: str | None = None
 
 
 class Apify:
@@ -62,6 +63,7 @@ class Apify:
             dataset_id=run["defaultDatasetId"],
             cost_usd=run.get("usageTotalUsd"),
             partial=status != "SUCCEEDED",
+            status_message=run.get("statusMessage"),
         )
 
     def dataset_items(self, dataset_id: str, page_size: int = 250) -> list[dict]:
