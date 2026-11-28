@@ -1,6 +1,6 @@
 # Ads Archiver: Build Spec
 
-Status: draft for Stephanie's review (Nov 27 2026). Nothing here is built yet.
+Status: approved Nov 28 2026 (decisions in section 10). v1 is built; first live run pending setup (see README).
 
 ## 1. Goal
 
@@ -11,7 +11,7 @@ Today Claude does the scrape, download, upload and row creation by hand. That ca
 ### Success criteria
 
 - Every relevant ad from the daily scan lands in Notion the same day, with Media attached, Body Text complete, and no duplicate rows.
-- Apify spend stays at or under $0.40 per run (expected $0.25–0.30).
+- Apify spend stays at or under $0.40 per run (Nov 27 actual: $0.238 for 466 ads).
 - No AI calls in the pipeline. Cost per day = Apify only.
 - A failed run is visible (GitHub emails the repo owner) and never half-writes a row.
 
@@ -51,19 +51,21 @@ Runner: GitHub Actions in `smschmit/adsarchiver`. Free at this volume (one ~5–
 
 ```
 adsarchiver/
-  config.yaml                  # search terms, filters, limits (Stephanie edits this)
-  src/adsarchiver/
-    __main__.py                # CLI: run | dry-run | backfill --dataset <id>
-    apify.py                   # start run, poll, fetch items
+  config.yaml                  # search terms, filters, tags, limits (Stephanie edits this)
+  adsarchiver/
+    __main__.py                # CLI: run [--dry-run] [--dataset id] [--input-file f] [--date d]
+    pipeline.py                # orchestration + run summary
+    apify.py                   # start run (once), poll, fetch items
     normalize.py               # raw item -> Ad dataclass
-    filters.py                 # education filter, blocklist, relevance tags
-    dedupe.py                  # creative collapse + existing-ID check
-    media.py                   # download, sniff type, size checks
-    notion.py                  # file uploads, row creation, org lookup, rate limiting
-    summary.py                 # run summary
+    filters.py                 # education filter, block/allow lists, relevance tags
+    dedupe.py                  # version collapse + existing-ID/hash check
+    media.py                   # download, sniff real file type, size checks
+    notion.py                  # file uploads, row creation, org lookup (create-only client)
+    http.py                    # retries + rate limiting
+    models.py config.py
   tests/
-    fixtures/apify_2026-11-27.json
-    test_normalize.py test_filters.py test_dedupe.py test_notion_payloads.py
+    fixtures/sample_items.json # real Nov 27 items + edge cases
+    fixtures/nov27_pages.json  # all 206 Nov 27 advertisers with Meta page categories
   .github/workflows/daily.yml
   docs/BUILD_SPEC.md
   README.md                    # setup steps for Stephanie
@@ -71,36 +73,7 @@ adsarchiver/
 
 ## 5. Configuration (`config.yaml`)
 
-```yaml
-apify:
-  actor: automation-lab/facebook-ads-library
-  max_total_charge_usd: 0.40        # hard cap, passed on every run
-  input:
-    searchQueries: [tutoring, online tutoring, math tutor, SAT prep, ACT prep,
-                    test prep, AP exam prep, college admissions consulting,
-                    homeschool classes, executive function coaching,
-                    STEM classes for kids, study skills]
-    country: US
-    activeStatus: active
-    searchType: keyword_unordered
-    sortBy: recent
-    maxAds: 40                      # per query
-    onlyAdsNewerThan: yesterday     # resolved to YYYY-MM-DD (America/New_York) at run time
-
-archive:
-  mode: all_education               # all_education | relevant_only (see 7.3)
-  max_ads_per_run: 200              # safety valve, not a budget
-  max_file_mib: 200                 # files above this are skipped and noted
-  collapse_duplicate_versions: true
-
-notion:
-  archive_data_source_id: 424978aa-a73a-817f-9714-000b3997be67
-  organizations_data_source_id: 302978aa-a73a-800f-8b65-000b10d2a160
-
-filters:
-  blocklist_pages: []               # exact page names never archived
-  allowlist_pages: []               # always archived even if keywords miss
-```
+All tunables live in [`config.yaml`](../config.yaml): Apify input (search terms, country, `maxAds`, `onlyAdsNewerThan: yesterday`), the $0.40 cap (the loader refuses anything over $1.00), archive limits (`max_ads_per_run: 200`, `max_file_mib: 200`), the three Notion data source IDs, filter lists and tag patterns. Patterns are case-insensitive regexes; `(?-i:...)` makes one case-sensitive (used for SAT/ACT/AP/STEM so "sat down" doesn't count).
 
 ## 6. Secrets
 
@@ -155,21 +128,25 @@ class Ad:
 
 The keyword search returns junk (short-drama apps, gyms, beauty, job recruiting, scams). Rules, in order:
 
-1. `blocklist_pages` → drop.
-2. `allowlist_pages` → keep.
-3. Exclude if page name or body matches the exclusion list (drama/novel/episode apps, fitness, martial arts, beauty/skincare, crypto/forex, hiring/"now hiring", NCLEX/BCBA/real estate license).
-4. Keep if body, headline or page name matches the education list (tutor, tutoring, SAT, ACT, AP, PSAT, SSAT, ISEE, homeschool, admissions, college essay, executive function, study skills, STEM, coding for kids, math, physics, chemistry, calculus, test prep).
-5. Otherwise drop, but list the page name in the summary under "dropped, unrecognized" so the blocklist/allowlist can be tuned.
+The strongest signal turned out to be Meta's own **page category** (`pageCategories`, e.g. "Education Service", "Movie", "Martial Arts"), so the rules use it first:
 
-Each kept ad also gets **relevance tags** (written into Notes, see 7.6) from simple pattern matches: `AP/STEM`, `EF/study skills`, `Boston/MA/NY`, `homeschool group`, `guarantee`, `January start`, `founding/limited spots`, `price:$N`. These are hints for Claude's scan, not decisions.
+1. `blocklist_pages` → drop. `allowlist_pages` → keep.
+2. Page name matches a junk pattern (drama/reels/novel apps, Yelp) → drop.
+3. Only non-education categories (Movie, Gym, Martial Arts, Restaurant…) → drop.
+4. Ad text matches an exclusion (NCLEX/nursing, LSAT, BCBA, real estate, med school, teacher recruiting, therapist CEUs) → drop.
+5. Has an education category and no excluded one → keep.
+6. Otherwise keep only if the ad text itself is clearly education (tutoring, SAT/ACT/AP as capitalized acronyms, homeschool, college admissions, EF, study skills, STEM, core math/science subjects). This rescues vague categories like The Princeton Review ("Local business") and stops gyms that also list "School".
+7. Anything still unmatched is dropped and listed in the run summary's **Unrecognized Pages** so the lists can be tuned.
 
-`archive.mode: relevant_only` restricts archiving to ads with at least one of the BPT tags. Default is `all_education`, since the marginal cost of archiving more is zero once Claude is out of the loop.
+Checked against all 206 Nov 27 advertisers: every advertiser kept by hand that day is kept, and the drama apps, gyms and martial arts pages are dropped.
+
+Each kept ad also gets **relevance tags** (the Notion **Tags** field) from simple pattern matches: `AP/STEM`, `EF/study skills`, `Boston/MA/NY`, `homeschool group`, `guarantee`, `January start`, `founding/limited spots`, `price:$N`. Also `Test prep` and `Admissions`. These are hints for Claude's scan, not decisions. Every education ad is archived regardless of tags (decision 1); tags only set the order, most-tagged first.
 
 ### 7.4 Dedupe
 
 1. **Existing rows:** query the archive data source for all `Ad ID` values (paginate 100/page; fine into the tens of thousands). Skip matches.
-2. **Creative collapse** (when enabled): group remaining ads by `page_name + sha1(normalized body)[:12] + first media URL path`. Archive one representative per group (earliest start date). Put the other Ad IDs in Notes: `Also running as N other versions: id1, id2, …`. This handles cases like eCare's 31 identical versions on Nov 27.
-3. Also skip a creative whose body hash matches a row captured in the last 30 days for the same advertiser (prevents re-archiving the same ad under a new ID). Requires the creative hash in Notes or a new property (see 10).
+2. **Version collapse** (when enabled): group by Meta's `collationId` (Meta's own grouping of versions of one ad), then merge groups with the same **Creative Hash** (`sha1(advertiser + normalized body)[:16]`). Archive one representative per group (earliest start date), set **Versions** to the larger of the group size and Meta's `collationCount`, and list the other Ad IDs in Notes. This handles cases like eCare's 31 identical versions on Nov 27.
+3. Skip a group if any of its Ad IDs is already in the archive (including IDs listed in Notes) or its Creative Hash is. That stops the same creative being re-archived under a new ID.
 
 ### 7.5 Media
 
@@ -204,7 +181,11 @@ Each kept ad also gets **relevance tags** (written into Notes, see 7.6) from sim
 | Platforms | multi_select | mapped list |
 | Status at Capture | select | Active |
 | Captured | date | run date (America/New_York) |
-| Notes | rich_text | `[Advertiser name if unlinked] · Auto-archived (daily scan) · tags: … · versions: N · hash: … · skipped files: …` |
+| Tags | multi_select | relevance tags (7.3) |
+| Versions | number | versions running at capture |
+| Source | select | Auto |
+| Creative Hash | rich_text | 7.4 |
+| Notes | rich_text | `[Advertiser name if unlinked] · Auto-archived by daily scan · Also running as N other version(s): … · Media issues: …` |
 
 **Advertiser matching**: at run start, load all Organizations rows (`Name`, `Facebook URL`). Match on normalized Facebook page URL or page ID first, then exact case-insensitive name. No fuzzy matching in v1. Never create Organizations rows.
 
@@ -215,7 +196,7 @@ Each kept ad also gets **relevance tags** (written into Notes, see 7.6) from sim
 ### 7.7 Run summary
 
 - Printed to the Actions log and saved as a workflow artifact (`summary.json`): run date, Apify run ID, cost, partial flag, items fetched, kept, dropped (with unrecognized page names), collapsed, already archived, archived (ad ID, advertiser, title, Notion URL, tags), file failures.
-- **Phase 2 option:** also write one row to a small **Ad Scan Runs** Notion database so Claude's scan can read cost and counts without GitHub access. Needs a new database (Stephanie's approval).
+- One row in the **Ad Scan Runs** Notion database (created Nov 28, data source `426978aa-a73a-8126-90a8-000beb9a9959`), written even when the run fails, so Claude's scan can read cost, counts and the archived list without GitHub access.
 
 ## 8. Scheduling
 
@@ -234,13 +215,12 @@ Claude's daily scan should be moved to run after this (e.g., 9am ET).
 - `dry-run`: everything except Notion writes. Prints the rows it would create and saves media locally. Used for testing and filter tuning.
 - `backfill --dataset <id>`: skip the Apify run and process an existing dataset (useful for the Nov 26–27 datasets, as long as their media links still work).
 
-## 10. Decisions for Stephanie
+## 10. Decisions (approved Nov 28)
 
-1. **Archive scope.** Default `all_education` (everything that passes the filter, duplicates collapsed) vs `relevant_only`. Recommendation: all_education, since cost no longer scales with count.
-2. **Notion schema additions** (optional, would make dedupe and Claude's reads cleaner): `Creative Hash` (text), `Tags` (multi-select), `Versions` (number), `Source` (select: Auto / Manual). Without them, this info goes in Notes. Recommendation: add `Tags`, `Versions` and `Source`.
-3. **Ad Scan Runs database** for run summaries (7.7). Recommendation: yes, small and useful for Claude's scan.
-4. **Runner.** GitHub Actions (recommended) vs Apify schedule.
-5. **Run time.** 6:17am ET proposed.
+1. **Archive scope:** every education ad that passes the filter, duplicate versions collapsed.
+2. **Notion schema:** added `Tags`, `Versions`, `Source` and `Creative Hash` to Competitor Ad Archive.
+3. **Run log:** created the **Ad Scan Runs** database next to the archive.
+4. **Runner and time:** GitHub Actions, daily at 6:17am ET. Claude's scan moves to after it.
 
 ## 11. Phase 2: Claude scan rewrite
 

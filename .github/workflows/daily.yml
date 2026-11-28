@@ -1,0 +1,67 @@
+name: Daily ad archive
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 6:17am ET in winter, 7:17am in summer (GitHub cron is UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (read only, nothing written to Notion)"
+        type: boolean
+        default: true
+      dataset:
+        description: "Reprocess this Apify dataset ID instead of starting a new run (optional)"
+        type: string
+        required: false
+      date:
+        description: "Override the run date, YYYY-MM-DD (optional, for backfills)"
+        type: string
+        required: false
+
+concurrency:
+  group: adsarchiver
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt pytest
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Archive ads
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          IN_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          IN_DATASET: ${{ inputs.dataset }}
+          IN_DATE: ${{ inputs.date }}
+        run: |
+          args=(run)
+          [ "$IN_DRY_RUN" = "true" ] && args+=(--dry-run)
+          [ -n "$IN_DATASET" ] && args+=(--dataset "$IN_DATASET")
+          [ -n "$IN_DATE" ] && args+=(--date "$IN_DATE")
+          python -m adsarchiver "${args[@]}"
+
+      - name: Save run summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: summary
+          path: out/*/summary.json
+          if-no-files-found: ignore
+          retention-days: 30

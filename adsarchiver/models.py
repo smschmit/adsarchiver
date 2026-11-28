@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal
+
+Format = Literal["Video", "Image", "Carousel"]
+
+
+@dataclass
+class MediaRef:
+    role: str          # "poster", "video", "image1", "image2", ...
+    url: str
+
+
+@dataclass
+class Ad:
+    ad_id: str
+    page_id: str | None
+    page_name: str
+    page_url: str | None
+    page_categories: list[str]
+    headline: str | None
+    body: str
+    cta: str | None
+    landing_url: str | None
+    library_url: str
+    started: date | None
+    format: Format
+    platforms: list[str]
+    media: list[MediaRef]
+    collation_id: str | None = None
+    collation_count: int = 1
+
+    # Filled in later in the pipeline
+    tags: list[str] = field(default_factory=list)
+    creative_hash: str = ""
+    other_versions: list[str] = field(default_factory=list)
+    versions: int = 1
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def all_ids(self) -> list[str]:
+        return [self.ad_id, *self.other_versions]
+
+
+@dataclass
+class UploadedFile:
+    role: str
+    filename: str
+    content_type: str
+    upload_id: str
+
+
+@dataclass
+class ArchivedAd:
+    ad: Ad
+    notion_url: str | None
+    files: list[UploadedFile]
+
+
+@dataclass
+class RunSummary:
+    run_date: date
+    status: str = "Succeeded"            # Succeeded | Partial | Failed
+    apify_run_id: str | None = None
+    apify_cost_usd: float | None = None
+    fetched: int = 0
+    kept: int = 0
+    dropped: int = 0
+    collapsed: int = 0
+    already_archived: int = 0
+    archived: list[ArchivedAd] = field(default_factory=list)
+    file_failures: list[str] = field(default_factory=list)
+    unrecognized_pages: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    log_url: str | None = None
+    dry_run: bool = False
+
+    def to_dict(self) -> dict:
+        return {
+            "run_date": self.run_date.isoformat(),
+            "status": self.status,
+            "dry_run": self.dry_run,
+            "apify_run_id": self.apify_run_id,
+            "apify_cost_usd": self.apify_cost_usd,
+            "fetched": self.fetched,
+            "kept": self.kept,
+            "dropped": self.dropped,
+            "collapsed": self.collapsed,
+            "already_archived": self.already_archived,
+            "archived_count": len(self.archived),
+            "archived": [
+                {
+                    "ad_id": a.ad.ad_id,
+                    "advertiser": a.ad.page_name,
+                    "headline": a.ad.headline,
+                    "format": a.ad.format,
+                    "tags": a.ad.tags,
+                    "versions": a.ad.versions,
+                    "notion_url": a.notion_url,
+                    "files": [f.filename for f in a.files],
+                }
+                for a in self.archived
+            ],
+            "file_failures": self.file_failures,
+            "unrecognized_pages": self.unrecognized_pages,
+            "errors": self.errors,
+            "log_url": self.log_url,
+        }

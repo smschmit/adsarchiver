@@ -1,0 +1,15 @@
+[project]
+name = "adsarchiver"
+version = "0.1.0"
+description = "Daily archive of competitor Meta ads into Notion"
+requires-python = ">=3.11"
+dependencies = ["requests>=2.31,<3", "PyYAML>=6.0,<7"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["adsarchiver"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

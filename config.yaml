@@ -1,0 +1,134 @@
+# Ads Archiver settings. Edit this file to change what gets searched and archived.
+# Regex patterns are case-insensitive. Wrap a pattern in (?-i:...) to make it case-sensitive.
+
+apify:
+  actor: automation-lab~facebook-ads-library
+  max_total_charge_usd: 0.40        # hard cap sent with every run; never raise without checking cost
+  poll_timeout_minutes: 20
+  input:
+    searchQueries:
+      - tutoring
+      - online tutoring
+      - math tutor
+      - SAT prep
+      - ACT prep
+      - test prep
+      - AP exam prep
+      - college admissions consulting
+      - homeschool classes
+      - executive function coaching
+      - STEM classes for kids
+      - study skills
+    country: US
+    activeStatus: active
+    searchType: keyword_unordered
+    sortBy: recent
+    maxAds: 40                      # per search query
+    onlyAdsNewerThan: yesterday     # "yesterday" = the day before the run date (America/New_York)
+
+archive:
+  max_ads_per_run: 200              # safety valve
+  max_file_mib: 200                 # bigger files are skipped and noted
+  collapse_duplicate_versions: true
+
+notion:
+  archive_data_source_id: 424978aa-a73a-817f-9714-000b3997be67
+  organizations_data_source_id: 302978aa-a73a-800f-8b65-000b10d2a160
+  runs_data_source_id: 426978aa-a73a-8126-90a8-000beb9a9959
+
+filters:
+  # Exact page names (case-insensitive). Blocklist wins over everything.
+  blocklist_pages: []
+  allowlist_pages: []
+
+  # Meta page categories that mark an education advertiser.
+  education_categories:
+    - Education Service
+    - Education website
+    - Education
+    - School
+    - College & university
+    - Tutor/Teacher
+    - Elementary School
+    - Middle School
+    - High School
+    - Private School
+    - Specialty School
+    - Educational Consultant
+    - Test Preparation Center
+
+  # Page categories that are never education, even if the ad mentions tutoring.
+  excluded_categories:
+    - Movie
+    - Episode
+    - Entertainment website
+    - Theater
+    - TV channel
+    - Music video
+    - Literary Arts
+    - Martial Arts
+    - Gym
+    - Fitness & Workouts
+    - Sports Venue
+    - Sports Club
+    - Dance Studio
+    - Restaurant
+    - Health/beauty
+    - Auto Supplies
+    - Home Security
+    - Grocery Store
+    - 电影
+    - 剧集
+    - 汽车用品
+
+  # Page-name patterns that are never education (short-drama apps etc).
+  excluded_page_patterns:
+    - 'drama'
+    - 'netshort'
+    - '^ns-'
+    - 'reels'
+    - 'novel'
+    - 'short\s*story|story ?reels|storyreels'
+    - 'fiction'
+    - 'yelp'
+
+  # Body/headline patterns that disqualify an ad (adult professional exams, recruiting).
+  excluded_text_patterns:
+    - 'nclex'
+    - '\bnurs(e|es|ing)\b'
+    - 'lsat'
+    - '\bbcba\b'
+    - 'real estate'
+    - '\bcpa exam\b'
+    - '\bbar exam\b'
+    - '\busmle\b'
+    - 'med(ical)? school'
+    - "now hiring|we're hiring|join our team|become a teacher|teaching fellow|apply to teach"
+    - 'for therapists|\bCEUs?\b'
+
+  # Body/headline/page-name patterns that mark an education ad when the category is missing or vague.
+  education_text_patterns:
+    - '\btutor(s|ing)?\b'
+    - '(?-i:\b(SAT|ACT|PSAT|SSAT|ISEE|AP)\b)'
+    - 'test[- ]prep'
+    - 'homeschool'
+    - 'college (admissions?|essay|application|consult)'
+    - 'executive function'
+    - 'study skills'
+    - '(?-i:\bSTEM\b)'
+    - 'coding (for|class)'
+    - '\b(math|algebra|geometry|calculus|physics|chemistry)\b'
+    - '\bK-?12\b'
+
+# Tags written to the Notion "Tags" field. Names must match the Notion options exactly.
+tags:
+  AP/STEM: ['(?-i:\bAP\b)', 'calculus', 'physics', 'chemistry', 'biology', '(?-i:\bSTEM\b)', 'coding', 'computer science', 'algebra', 'geometry', '\bmath']
+  EF/study skills: ['executive function', 'study skills', '(?-i:\bADHD\b)', 'time management', 'metacognit', 'organization skills', 'procrastinat']
+  Boston/MA/NY: ['boston', 'massachusetts', 'cambridge, ?ma', 'brookline', 'newton, ?ma', 'wellesley', 'lexington, ?ma', 'new york', '(?-i:\bNYC\b)', 'manhattan', 'brooklyn', 'westchester', 'long island']
+  Homeschool group: ['homeschool.{0,80}(class|group|cohort|co-?op|small group)', '(class|group|cohort|co-?op|small group).{0,80}homeschool']
+  Guarantee: ['guarantee']
+  January start: ['\bjanuary\b', '\bjan\.? ?\d', 'new year', 'spring semester', 'winter term']
+  Limited spots: ['limited (spots|seats|space|enrollment)', 'founding (family|families|member|student)', 'only \d+ (spots|seats)', 'spots? (left|remaining)', 'enrollment closes']
+  Has price: ['\$\s?\d']
+  Test prep: ['(?-i:\b(SAT|ACT|PSAT|SSAT|ISEE)\b)', 'test[- ]prep', 'exam[- ]prep']
+  Admissions: ['admissions?', 'college essay', 'early decision', '\bivy\b', 'common app']
