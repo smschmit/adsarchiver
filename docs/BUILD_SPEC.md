@@ -200,6 +200,8 @@ Each kept ad also gets **relevance tags** (the Notion **Tags** field) from simpl
 
 ## 8. Scheduling
 
+**Update Nov 28 (scans):** all Meta scraping now runs through this app. `config.yaml` lists **scans** (name, UTC `when`, `check: [subsets]`, optional `until`) and **subsets** (`keywords`, `organizations` filtered by Competitor/Notes/names, or `pages`). The workflow has one cron per scan and passes `github.event.schedule` as `--when`; manual runs pass `--scan`. Page subsets use the actor's `pageUrls` input in batches of 20, one capped run per batch, never retried, with a per-scan total cap. Account-subset ads skip the education filter (blocklist only). The Ad Scan Runs row title is `<date> <scan name>`, and its page body lists each page checked with its active-ad count (a count equal to `maxAds` means at least that many). This replaces the Meta scraping in Claude's weekly competitor refresh and Black Friday weekend checks. The original design follows.
+
 `.github/workflows/daily.yml`:
 
 - `cron: "17 11 * * *"` (6:17am ET in winter, 7:17am in summer; GitHub cron is UTC only).

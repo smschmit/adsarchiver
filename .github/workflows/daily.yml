@@ -1,10 +1,18 @@
 name: Daily ad archive
 
 on:
+  # One line per scan in config.yaml (same text as its "when"). GitHub cron is UTC.
+  # A test fails if this list and config.yaml disagree.
   schedule:
-    - cron: "17 11 * * *"   # 6:17am ET in winter, 7:17am in summer (GitHub cron is UTC)
+    - cron: "17 11 * * *"     # Daily keyword search, 6:17am ET
+    - cron: "13 14 * * 0"     # Weekly competitors, Sun 9:13am ET
+    - cron: "13 14 30 11 *"   # Cyber Monday competitors, Nov 30 9:13am ET
   workflow_dispatch:
     inputs:
+      scan:
+        description: "Scan name from config.yaml"
+        type: string
+        default: "Daily keyword search"
       dry_run:
         description: "Dry run (read only, nothing written to Notion)"
         type: boolean
@@ -28,7 +36,7 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -50,8 +58,11 @@ jobs:
           IN_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
           IN_DATASET: ${{ inputs.dataset }}
           IN_DATE: ${{ inputs.date }}
+          IN_SCAN: ${{ inputs.scan }}
+          IN_WHEN: ${{ github.event.schedule }}
         run: |
           args=(run)
+          if [ -n "$IN_WHEN" ]; then args+=(--when "$IN_WHEN"); else args+=(--scan "${IN_SCAN:-Daily keyword search}"); fi
           [ "$IN_DRY_RUN" = "true" ] && args+=(--dry-run)
           [ -n "$IN_DATASET" ] && args+=(--dataset "$IN_DATASET")
           [ -n "$IN_DATE" ] && args+=(--date "$IN_DATE")

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -23,13 +24,45 @@ class FilterConfig:
     tags: dict[str, list[re.Pattern]]
 
 
+KINDS = ("keywords", "organizations", "pages")
+MAX_RUN_CAP = 1.00       # per Apify run
+MAX_SCAN_CAP = 2.00      # all runs in one scan
+PAGES_PER_RUN = 20       # actor limit for pageUrls
+
+
+@dataclass
+class Subset:
+    name: str
+    kind: str                         # keywords | organizations | pages
+    max_charge_usd: float
+    input: dict
+    competitor: bool | None = None    # organizations only
+    notes_contains: list[str] = field(default_factory=list)
+    names: list[str] = field(default_factory=list)
+    pages: list[str] = field(default_factory=list)
+
+    @property
+    def education_filter(self) -> bool:
+        """Keyword results need the education filter; chosen accounts only get the blocklist."""
+        return self.kind == "keywords"
+
+
+@dataclass
+class Scan:
+    name: str
+    when: str | None
+    check: list[str]
+    until: date | None = None
+
+
 @dataclass
 class Config:
     raw: dict
     actor: str
-    max_total_charge_usd: float
     poll_timeout_minutes: int
-    apify_input: dict
+    max_charge_per_scan_usd: float
+    subsets: dict[str, Subset]
+    scans: list[Scan]
     max_ads_per_run: int
     max_file_mib: int
     collapse_duplicate_versions: bool
@@ -60,15 +93,30 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         education_text_patterns=_compile(f.get("education_text_patterns") or []),
         tags={name: _compile(pats) for name, pats in (raw.get("tags") or {}).items()},
     )
-    cap = float(a["max_total_charge_usd"])
-    if cap > 1.0:
-        raise ValueError("apify.max_total_charge_usd above $1.00 looks like a typo; refusing to run")
+    scan_cap = float(a.get("max_charge_per_scan_usd", 1.50))
+    if scan_cap > MAX_SCAN_CAP:
+        raise ValueError(f"apify.max_charge_per_scan_usd above ${MAX_SCAN_CAP:.2f} looks like a typo; refusing to run")
+    subsets = {name: _subset(name, d) for name, d in (raw.get("subsets") or {}).items()}
+    scans = [_scan(d, subsets) for d in raw.get("scans") or []]
+    if not scans:
+        raise ValueError("config.yaml: no scans defined")
+    names = [x.name for x in scans]
+    if len(set(names)) != len(names):
+        raise ValueError("config.yaml: two scans share a name")
+    whens = [x.when for x in scans if x.when]
+    if len(set(whens)) != len(whens):
+        raise ValueError("config.yaml: two scans share a 'when'; put both subsets in one scan's check list")
+    for sc in scans:
+        fixed = sum(subsets[c].max_charge_usd * (_runs(subsets[c]) or 1) for c in sc.check)
+        if fixed > scan_cap:
+            raise ValueError(f"scan {sc.name!r} could cost up to ${fixed:.2f}, over max_charge_per_scan_usd")
     return Config(
         raw=raw,
         actor=a["actor"],
-        max_total_charge_usd=cap,
         poll_timeout_minutes=int(a.get("poll_timeout_minutes", 20)),
-        apify_input=dict(a["input"]),
+        max_charge_per_scan_usd=scan_cap,
+        subsets=subsets,
+        scans=scans,
         max_ads_per_run=int(ar.get("max_ads_per_run", 200)),
         max_file_mib=int(ar.get("max_file_mib", 200)),
         collapse_duplicate_versions=bool(ar.get("collapse_duplicate_versions", True)),
@@ -77,3 +125,71 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         runs_ds=n["runs_data_source_id"],
         filters=filters,
     )
+
+
+def _runs(sub: Subset) -> int | None:
+    """Apify runs a subset needs, when known without asking Notion."""
+    if sub.kind == "keywords":
+        return 1
+    if sub.kind == "pages":
+        return -(-len(sub.pages) // PAGES_PER_RUN)
+    return None
+
+
+def _subset(name: str, d: dict) -> Subset:
+    kind = d.get("kind")
+    if kind not in KINDS:
+        raise ValueError(f"subset {name!r}: kind must be one of {', '.join(KINDS)}")
+    cap = float(d.get("max_charge_usd", 0))
+    if not 0 < cap <= MAX_RUN_CAP:
+        raise ValueError(f"subset {name!r}: max_charge_usd must be above 0 and at most ${MAX_RUN_CAP:.2f}")
+    sub = Subset(
+        name=name, kind=kind, max_charge_usd=cap, input=dict(d.get("input") or {}),
+        competitor=d.get("competitor"),
+        notes_contains=[str(x) for x in d.get("notes_contains") or []],
+        names=[str(x) for x in d.get("names") or []],
+        pages=[str(x) for x in d.get("pages") or []],
+    )
+    if kind == "keywords" and not sub.input.get("searchQueries"):
+        raise ValueError(f"subset {name!r}: keywords subsets need input.searchQueries")
+    if kind == "pages" and not sub.pages:
+        raise ValueError(f"subset {name!r}: pages subsets need a pages list")
+    if kind != "keywords" and "searchQueries" in sub.input:
+        raise ValueError(f"subset {name!r}: searchQueries only belongs in keywords subsets")
+    return sub
+
+
+def _scan(d: dict, subsets: dict[str, Subset]) -> Scan:
+    name = str(d.get("name") or "").strip()
+    if not name:
+        raise ValueError("config.yaml: every scan needs a name")
+    check = d.get("check") or []
+    if isinstance(check, str):
+        check = [check]
+    if not check:
+        raise ValueError(f"scan {name!r}: check lists no subsets")
+    unknown = [c for c in check if c not in subsets]
+    if unknown:
+        raise ValueError(f"scan {name!r}: unknown subset(s) {unknown}; define them under subsets")
+    until = d.get("until")
+    if isinstance(until, str):
+        until = date.fromisoformat(until)
+    when = d.get("when")
+    return Scan(name=name, when=" ".join(str(when).split()) if when else None, check=list(check), until=until)
+
+
+def select_scan(cfg: Config, *, name: str | None = None, when: str | None = None) -> Scan:
+    if name:
+        for sc in cfg.scans:
+            if sc.name.lower() == name.strip().lower():
+                return sc
+        raise ValueError(f"No scan named {name!r}. Scans: {', '.join(s.name for s in cfg.scans)}")
+    if when:
+        w = " ".join(when.split())
+        matches = [sc for sc in cfg.scans if sc.when == w]
+        if not matches:
+            raise ValueError(f"No scan in config.yaml runs at {when!r}; check it matches daily.yml")
+        if len(matches) > 1:
+            raise ValueError(f"Several scans share the cron {when!r}; merge them into one scan with several subsets")
+        return matches[0]
+    return cfg.scans[0]
