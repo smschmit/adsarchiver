@@ -79,9 +79,10 @@ def _run(cfg: Config, s: RunSummary, notion: Notion | None, *, dry_run: bool, da
             raise SystemExit("APIFY_TOKEN is not set")
         apify = Apify(token)
         if dataset_id:
+            # Reprocessing old data starts no new run, so this job costs nothing.
             run_info = apify.dataset_run(dataset_id)
-            if run_info:
-                s.apify_run_id, s.apify_cost_usd = run_info["id"], run_info.get("usageTotalUsd")
+            s.apify_run_id = f"reprocessed {run_info['id'] if run_info else dataset_id}"
+            s.apify_cost_usd = 0.0
         else:
             res = apify.run_and_wait(cfg.actor, resolve_input(cfg, s.run_date), cfg.max_total_charge_usd,
                                      cfg.poll_timeout_minutes)
