@@ -1,0 +1,45 @@
+name: IG study image download (one-off)
+
+# Saves the post images from Apify dataset 2gG1rSJ8uUfDevucR before the
+# Instagram links expire. Reads the dataset only; starts no Apify run.
+# Output is a private workflow artifact named "ig-study".
+
+on:
+  push:
+    branches: [claude/cool-hawking-jc92q7]
+    paths:
+      - scripts/ig_download.py
+      - .github/workflows/ig-images.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download images
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: python -I scripts/ig_download.py 2gG1rSJ8uUfDevucR --out ig-study
+
+      - name: Summary
+        if: always()
+        run: cat ig-study/summary.json 2>/dev/null || echo "no summary"
+
+      - name: Save ig-study
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ig-study
+          path: ig-study/
+          if-no-files-found: warn
+          retention-days: 90
