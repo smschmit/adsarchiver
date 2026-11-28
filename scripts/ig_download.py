@@ -87,7 +87,8 @@ def build_jobs(items: list[dict], images_dir: Path) -> tuple[list[dict], dict]:
     stats = {"rows": len(items), "error_rows": [], "duplicates": 0, "handle_fallback": []}
     jobs, seen = [], set()
     for it in items:
-        if "error" in it:
+        # The fields= filter strips the "error" key, so a row with no shortCode is an error row too.
+        if "error" in it or not it.get("shortCode"):
             stats["error_rows"].append({k: it.get(k) for k in ("error", "errorDescription", "inputUrl") if k in it})
             continue
         owner = it.get("ownerUsername") or ""

@@ -1,0 +1,70 @@
+name: IG study to Notion (one-off)
+
+# Loads the IG study posts (images from run 46185093969) into the Notion
+# "Competitor IG Posts" database, with OCR. Reads Apify datasets only; starts
+# no Apify run. Creates Notion pages/uploads only; skips posts already there.
+# LIMIT caps how many posts are created this run (0 = all).
+
+on:
+  push:
+    branches: [claude/cool-hawking-jc92q7]
+    paths:
+      - scripts/ig_to_notion.py
+      - .github/workflows/ig-notion.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ig-notion
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LIMIT: "3"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+          pip install -r requirements.txt
+
+      - name: Get images from the download run
+        uses: actions/download-artifact@v4
+        with:
+          name: ig-study
+          path: ig-study
+          run-id: 46185093969
+          github-token: ${{ github.token }}
+
+      - name: Load into Notion
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python scripts/ig_to_notion.py --root ig-study
+
+      - name: Summary
+        if: always()
+        run: cat ig-study/notion_summary.json 2>/dev/null || echo "no summary"
+
+      - name: Save manifest with OCR, raw data and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ig-study-notion-limit-${{ env.LIMIT }}
+          path: |
+            ig-study/images/manifest.csv
+            ig-study/raw/
+            ig-study/notion_summary.json
+          if-no-files-found: warn
+          retention-days: 90

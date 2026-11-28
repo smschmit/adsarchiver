@@ -4,12 +4,8 @@ name: IG study image download (one-off)
 # Instagram links expire. Reads the dataset only; starts no Apify run.
 # Output is a private workflow artifact named "ig-study".
 
+# Already ran (run 46185093969); push trigger removed so later commits don't rerun it.
 on:
-  push:
-    branches: [claude/cool-hawking-jc92q7]
-    paths:
-      - scripts/ig_download.py
-      - .github/workflows/ig-images.yml
   workflow_dispatch:
 
 permissions:
