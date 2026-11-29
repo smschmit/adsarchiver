@@ -29,6 +29,15 @@ def test_rich_text_chunks_long_text():
     assert len(rich_text("y" * 300_000)) == 100
 
 
+@pytest.mark.parametrize("text", ["a" * 1999 + "\U0001F985" + "b" * 50, "\U0001F381 Free trial! " * 400],
+                         ids=["emoji-at-boundary", "repeated-emoji"])
+def test_rich_text_chunks_respect_utf16_length(text):
+    rt = rich_text(text)
+    chunks = [r["text"]["content"] for r in rt]
+    assert "".join(chunks) == text
+    assert all(len(c.encode("utf-16-le")) // 2 <= 2000 for c in chunks)
+
+
 def test_archive_properties(reps):
     ad = next(a for a in reps if a.page_name == "Blue Summit Tutors")
     files = [UploadedFile("image1", "a.jpg", "image/jpeg", "u1"), UploadedFile("image2", "b.png", "image/png", "u2")]
