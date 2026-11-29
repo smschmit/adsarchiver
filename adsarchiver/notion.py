@@ -29,10 +29,25 @@ _ad_id_re = re.compile(r"\b\d{12,20}\b")
 
 # ---------- payload helpers (pure, unit-tested) ----------
 
+def _text_chunks(s: str, limit: int) -> list[str]:
+    """Split s into chunks of at most `limit` UTF-16 code units (Notion's length measure), never splitting a character."""
+    chunks: list[str] = []
+    start = units = 0
+    for i, ch in enumerate(s):
+        w = 2 if ord(ch) > 0xFFFF else 1
+        if units + w > limit:
+            chunks.append(s[start:i])
+            start, units = i, 0
+        units += w
+    if start < len(s):
+        chunks.append(s[start:])
+    return chunks
+
+
 def rich_text(s: str | None) -> list[dict]:
     if not s:
         return []
-    chunks = [s[i:i + RICH_TEXT_CHUNK] for i in range(0, len(s), RICH_TEXT_CHUNK)][:RICH_TEXT_MAX_OBJECTS]
+    chunks = _text_chunks(s, RICH_TEXT_CHUNK)[:RICH_TEXT_MAX_OBJECTS]
     return [{"type": "text", "text": {"content": c}} for c in chunks]
 
 
