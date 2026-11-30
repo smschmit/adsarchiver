@@ -92,6 +92,7 @@ def test_normalize_ocr_text_and_outside_advertiser(gitems):
     ads = by_id(normalize_google_items(gitems, index(), RUN_DATE))
     ocr = ads["CR07056685151987695617"]
     assert ocr.headline.startswith("Boston Tutoring") and ocr.landing_url == "https://www.preppedandpolished.com/"
+    assert ocr.body.startswith("Prepped and Polished Expert one-to-one tutoring")    # "P" logo read as text dropped
     teacher = ads["CR04806190939640954881"]                               # an Outschool teacher's own account
     assert teacher.org_page_id == "o-out"
     assert any("Susana Lezcano Matias" in n for n in teacher.notes)

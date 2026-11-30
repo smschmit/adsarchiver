@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from .dedupe import creative_hash
 from .models import Ad, MediaRef
 from .normalize import SchemaError, parse_date
+from .ocr_clean import clean_ocr_text, fix_encoding
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ def site_domain(url: str | None) -> str | None:
 def _clean(s: str | None) -> str | None:
     if not s:
         return None
-    s = _entity.sub(lambda m: _ENTITIES[m.group(1)], str(s))
+    s = fix_encoding(_entity.sub(lambda m: _ENTITIES[m.group(1)], str(s)))
     s = _dynamic.sub("", s).strip()
     return s or None
 
@@ -79,9 +80,10 @@ def normalize_google_item(item: dict, org_by_domain: dict[str, tuple[str, str]],
             [u for u in images if not u.startswith("data:")][:MAX_IMAGES], 1))
 
     headline = heads[0] if heads else None
-    body = "\n".join(descs)
     domain = domain_of_item(item)
     org_id, org_name = org_by_domain.get(domain or "", (None, None))
+    # Text read out of ad images (OCR) carries logos, arrows and icons; see ocr_clean for what goes.
+    body = clean_ocr_text("\n".join(descs), org_name, adv, domain=domain) or ""
     last = parse_date(item.get("lastShown"))
 
     notes = [f"Google Ads Transparency (US). Advertiser account: {adv}"]
