@@ -192,3 +192,10 @@ def test_cli_until_skips_expired_scheduled_scan(monkeypatch, capsys):
     rc = main(["run", "--when", "13 14 30 11 *", "--date", "2027-11-30", "--dry-run"])
     assert rc == 0 and not called
     assert "ended on 2026-11-30" in capsys.readouterr().out
+
+
+def test_12_hour_scans_check_google_with_short_lookback(cfg):
+    for when in ("23 0,12 1 12 *", "23 0 2 12 *"):
+        assert select_scan(cfg, when=when).check == ["all_competitors", "google_competitors_12h"]
+    g = cfg.subsets["google_competitors_12h"]
+    assert g.lookback_days == 2 and g.max_charge_usd == 0.75 and g.input["ocr"] is True

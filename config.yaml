@@ -35,12 +35,12 @@ scans:
 
   - name: 12-hour competitors (Dec 1)
     when: "23 0,12 1 12 *"          # Mon Nov 30 7:23pm ET, Tue Dec 1 7:23am ET
-    check: [all_competitors]
+    check: [all_competitors, google_competitors_12h]   # Google added Nov 30 (replaces the Claude task)
     until: 2026-12-01
 
   - name: 12-hour competitors (last)
     when: "23 0 2 12 *"             # Tue Dec 1 7:23pm ET (last run)
-    check: [all_competitors]
+    check: [all_competitors, google_competitors_12h]
     until: 2026-12-01
 
 # ---------------------------------------------------------------------------
@@ -118,6 +118,21 @@ subsets:
       resultsLimit: 15              # per domain
       skipDetails: false
       ocr: true                     # read the text out of image-only search ads
+
+  # Same Google check for the 12-hour scans (Nov 30 - Dec 1). Looks back 2 days instead of 7,
+  # since the runs are 12 hours apart; ads already archived are skipped either way.
+  google_competitors_12h:
+    kind: google_organizations
+    competitor: true
+    actor: silva95gustavo~google-ads-scraper
+    max_charge_usd: 0.75
+    lookback_days: 2
+    poll_timeout_minutes: 90
+    input:
+      region: US
+      resultsLimit: 15
+      skipDetails: false
+      ocr: true
 
   # Example of a hand-written list (uncomment and add to a scan's check list to use):
   # boston_shortlist:
