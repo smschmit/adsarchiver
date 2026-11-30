@@ -14,6 +14,7 @@ import requests
 
 from .http import RateLimiter, request
 from .media import LocalFile
+from .google import site_domain
 from .models import Ad, OrgRow, RunSummary, UploadedFile
 
 log = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ def archive_properties(ad: Ad, files: list[UploadedFile], org_page_id: str | Non
         "Ad Library URL": {"url": ad.library_url},
         "Ad ID": {"rich_text": rich_text(ad.ad_id)},
         "Platforms": {"multi_select": [{"name": p} for p in ad.platforms]},
-        "Status at Capture": {"select": {"name": "Active"}},
+        "Status at Capture": {"select": {"name": ad.status}},
         "Captured": {"date": {"start": captured.isoformat()}},
         "Notes": {"rich_text": rich_text(notes_text(ad, bool(org_page_id), file_failures))},
         "Tags": {"multi_select": [{"name": t} for t in ad.tags]},
@@ -250,7 +251,7 @@ class Notion:
 
     def organizations(self, org_ds: str) -> list[OrgRow]:
         rows = []
-        for page in self.query_all(org_ds, ["Name", "Facebook URL", "Competitor", "Notes"]):
+        for page in self.query_all(org_ds, ["Name", "Facebook URL", "Competitor", "Notes", "Website"]):
             p = page.get("properties", {})
             rows.append(OrgRow(
                 page_id=page["id"],
@@ -258,6 +259,7 @@ class Notion:
                 facebook_url=((p.get("Facebook URL") or {}).get("url") or "").strip() or None,
                 competitor=bool((p.get("Competitor") or {}).get("checkbox")),
                 notes=plain_text(p.get("Notes")),
+                website=((p.get("Website") or {}).get("url") or "").strip() or None,
             ))
         return rows
 
@@ -324,7 +326,29 @@ def select_organizations(rows: list[OrgRow], *, competitor: bool | None, notes_c
     return out
 
 
+def select_google_organizations(rows: list[OrgRow], *, competitor: bool | None, notes_contains: list[str],
+                                names: list[str]) -> list[tuple[OrgRow, str]]:
+    """(row, site domain) for a google_organizations subset. Rows without a Website are skipped."""
+    wanted = {norm_name(n) for n in names}
+    out, seen = [], set()
+    for r in sorted(rows, key=lambda r: r.name.lower()):
+        dom = site_domain(r.website)
+        if not dom or dom in seen:
+            continue
+        if competitor is not None and r.competitor != competitor:
+            continue
+        if any(n.lower() not in r.notes.lower() for n in notes_contains):
+            continue
+        if wanted and norm_name(r.name) not in wanted:
+            continue
+        seen.add(dom)
+        out.append((r, dom))
+    return out
+
+
 def match_org(ad: Ad, by_url: dict[str, str], by_name: dict[str, str]) -> str | None:
+    if ad.org_page_id:
+        return ad.org_page_id
     for candidate in (norm_fb_url(ad.page_url), f"id:{ad.page_id}" if ad.page_id else None):
         if candidate and candidate in by_url:
             return by_url[candidate]

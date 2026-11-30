@@ -11,14 +11,15 @@ from zoneinfo import ZoneInfo
 import requests
 
 from . import filters as flt
-from .apify import Apify
+from .apify import GOOGLE_FIELDS, Apify
 from .config import PAGES_PER_RUN, Config, Scan, Subset
 from .dedupe import collapse_versions, drop_existing
+from .google import domain_of_item, is_google_items, normalize_google_items
 from .media import download_ad_media
 from .models import Ad, ArchivedAd, OrgRow, PageCheck, RunSummary
 from .normalize import normalize_items
 from .notion import (Notion, archive_properties, match_org, norm_fb_url, norm_name, organizations_index,
-                     run_children, run_properties, select_organizations)
+                     run_children, run_properties, select_google_organizations, select_organizations)
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo("America/New_York")
@@ -103,9 +104,65 @@ def count_page_ads(items: list[dict], sub: Subset, pages: list[tuple[str, str]])
     return list(checks.values())
 
 
+def google_domains(sub: Subset, orgs: list[OrgRow]) -> list[tuple[OrgRow, str]]:
+    return select_google_organizations(orgs, competitor=sub.competitor, notes_contains=sub.notes_contains,
+                                       names=sub.names)
+
+
+def google_org_index(orgs: list[OrgRow]) -> dict[str, tuple[str, str]]:
+    """Site domain -> (Organizations page id, name), for every row with a Website."""
+    return {dom: (r.page_id, r.name) for r, dom in
+            select_google_organizations(orgs, competitor=None, notes_contains=[], names=[])}
+
+
+def count_google_ads(items: list[dict], sub: Subset, domains: list[tuple[OrgRow, str]]) -> list[PageCheck]:
+    cap = sub.input.get("resultsLimit")
+    checks = {dom: PageCheck(sub.name, r.name, dom, 0, cap) for r, dom in domains}
+    seen: set[str] = set()
+    for it in items:
+        cid = it.get("creativeId")
+        if not cid or cid in seen:
+            continue
+        seen.add(cid)
+        dom = domain_of_item(it)
+        if dom in checks:
+            checks[dom].active_ads += 1
+    return list(checks.values())
+
+
+def _fetch_google(apify: Apify, cfg: Config, sub: Subset, s: RunSummary, orgs: list[OrgRow],
+                  budget_left: float) -> tuple[list[dict], float]:
+    domains = google_domains(sub, orgs)
+    if not domains:
+        s.errors.append(f"{sub.name}: no Organizations rows with a Website matched; nothing checked")
+        return [], 0.0
+    if budget_left + 1e-9 < sub.max_charge_usd:
+        s.status = "Partial"
+        s.errors.append(f"{sub.name}: scan budget left (${budget_left:.2f}) is below this subset's cap; skipped")
+        return [], 0.0
+    inp = {**sub.input, "domains": [d for _, d in domains],
+           "startDate": (s.run_date - timedelta(days=sub.lookback_days)).isoformat(),
+           "endDate": s.run_date.isoformat()}
+    res = apify.run_and_wait(sub.actor or cfg.actor, inp, sub.max_charge_usd,
+                             sub.poll_timeout_minutes or cfg.poll_timeout_minutes)
+    s.apify_run_id = ", ".join(x for x in (s.apify_run_id, res.run_id) if x)
+    if res.cost_usd is not None:
+        s.apify_cost_usd = (s.apify_cost_usd or 0.0) + res.cost_usd
+    if res.status_message:
+        s.apify_notes.append(f"{sub.name}: {res.status_message}"[:500])
+    if res.partial:
+        s.status = "Partial"
+        s.errors.append(f"{sub.name}: Apify run ended {res.status}; using whatever it collected")
+    items = apify.dataset_items(res.dataset_id, fields=GOOGLE_FIELDS)
+    s.page_checks.extend(count_google_ads(items, sub, domains))
+    return items, sub.max_charge_usd
+
+
 def _fetch_subset(apify: Apify, cfg: Config, sub: Subset, s: RunSummary, orgs: list[OrgRow],
                   budget_left: float) -> tuple[list[dict], float]:
     """Start this subset's Apify run(s) (each once, never retried) and return items and spend cap used."""
+    if sub.kind == "google_organizations":
+        return _fetch_google(apify, cfg, sub, s, orgs, budget_left)
     if sub.kind == "keywords":
         batches = [resolve_input(sub, s.run_date)]
         pages: list[tuple[str, str]] = []
@@ -158,7 +215,7 @@ def _run(cfg: Config, scan: Scan, s: RunSummary, notion: Notion | None, *, dry_r
     # 1. Get raw items, per subset
     per_subset: list[tuple[Subset, list[dict]]] = []
     if input_file or dataset_id:
-        # Reprocessing saved data starts no new run; it is filtered as the scan's first subset.
+        # Reprocessing saved data starts no new run.
         if input_file:
             items = json.loads(Path(input_file).read_text())
         else:
@@ -166,8 +223,15 @@ def _run(cfg: Config, scan: Scan, s: RunSummary, notion: Notion | None, *, dry_r
             run_info = apify.dataset_run(dataset_id)
             s.apify_run_id = f"reprocessed {run_info['id'] if run_info else dataset_id}"
             s.apify_cost_usd = 0.0
-            items = apify.dataset_items(dataset_id)
-        per_subset.append((subsets[0], items))
+            items = apify.dataset_items(dataset_id, fields=None)
+        # A saved dataset is processed by the scan's first subset of the matching source.
+        google_subs = [x for x in subsets if x.kind == "google_organizations"]
+        if is_google_items(items):
+            if not google_subs:
+                raise ValueError("This dataset holds Google ads; pick a scan that checks a google_organizations subset")
+            per_subset.append((google_subs[0], items))
+        else:
+            per_subset.append((next((x for x in subsets if x.kind != "google_organizations"), subsets[0]), items))
     else:
         apify = _apify()
         budget = cfg.max_charge_per_scan_usd
@@ -178,14 +242,22 @@ def _run(cfg: Config, scan: Scan, s: RunSummary, notion: Notion | None, *, dry_r
 
     # 2. Normalize and filter each subset by its own rules, then merge
     kept_by_id: dict[str, Ad] = {}
+    google_index = google_org_index(orgs)
     for sub, items in per_subset:
         s.fetched += len(items)
-        ads = normalize_items(items)
+        if sub.kind == "google_organizations":
+            ads = normalize_google_items(items, google_index, s.run_date)
+        else:
+            ads = normalize_items(items)
         s.dropped += len(items) - len(ads)
         for ad in _filter(ads, sub, cfg, s):
             kept_by_id.setdefault(ad.ad_id, ad)
     log.info("Fetched %d items", s.fetched)
-    reps, s.collapsed = collapse_versions(list(kept_by_id.values()), cfg.collapse_duplicate_versions)
+    # Google creatives already carry their own variations, so only Meta ads are collapsed.
+    meta = [a for a in kept_by_id.values() if a.source != "google"]
+    google = [a for a in kept_by_id.values() if a.source == "google"]
+    reps, s.collapsed = collapse_versions(meta, cfg.collapse_duplicate_versions)
+    reps += google
     s.kept = len(reps)
 
     # 3. Skip what's already archived

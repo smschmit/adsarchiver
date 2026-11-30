@@ -19,7 +19,7 @@ scans:
 
   - name: Weekly competitors
     when: "13 14 * * 0"             # Sun 9:13am ET, ahead of the 7:43pm weekly competitor refresh
-    check: [all_competitors]
+    check: [all_competitors, google_competitors]   # Meta and Google, same run
 
   - name: Cyber Monday competitors
     when: "13 14 30 11 *"           # Mon Nov 30 9:13am ET, ahead of the 1:37pm BF wrap-up
@@ -35,6 +35,11 @@ scans:
 #                        Optional narrowing: competitor (true/false), notes_contains (all must
 #                        appear in Notes), names (exact Organization names).
 #   kind: pages          A hand-written list of Facebook page URLs.
+#   kind: google_organizations
+#                        Google Ads Transparency Center, one domain per Organizations row (from
+#                        its Website). Same narrowing as organizations. Needs its own actor,
+#                        input.resultsLimit (ads per domain) and lookback_days (ads shown in the
+#                        last N days). All domains go in one Apify run.
 #
 #   Ads from organizations/pages subsets are archived without the education filter
 #   (they're accounts you chose); the blocklist still applies.
@@ -83,6 +88,19 @@ subsets:
     notes_contains: [Metricool watchlist, Core]
     max_charge_usd: 0.25
     input: *page_input
+
+  google_competitors:
+    kind: google_organizations
+    competitor: true                # every Organizations row with Competitor ticked and a Website
+    actor: silva95gustavo~google-ads-scraper
+    max_charge_usd: 0.75            # Nov 30 test: 319 ads from 80 domains cost about $0.51
+    lookback_days: 7                # ads shown in the week before the run
+    poll_timeout_minutes: 90        # reading text out of ad images is slow: about 1 hour for ~300 ads
+    input:
+      region: US
+      resultsLimit: 15              # per domain
+      skipDetails: false
+      ocr: true                     # read the text out of image-only search ads
 
   # Example of a hand-written list (uncomment and add to a scan's check list to use):
   # boston_shortlist:

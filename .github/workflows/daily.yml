@@ -5,7 +5,7 @@ on:
   # A test fails if this list and config.yaml disagree.
   schedule:
     - cron: "17 11 * * *"     # Daily keyword search, 6:17am ET
-    - cron: "13 14 * * 0"     # Weekly competitors, Sun 9:13am ET
+    - cron: "13 14 * * 0"     # Weekly competitors (Meta + Google), Sun 9:13am ET
     - cron: "13 14 30 11 *"   # Cyber Monday competitors, Nov 30 9:13am ET
   # GitHub often starts the schedule above hours late. An outside scheduler can start the same
   # scans on time with workflow_dispatch and the "when" input (see README, "Running on time").
@@ -44,7 +44,7 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 

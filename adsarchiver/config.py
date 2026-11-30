@@ -24,7 +24,7 @@ class FilterConfig:
     tags: dict[str, list[re.Pattern]]
 
 
-KINDS = ("keywords", "organizations", "pages")
+KINDS = ("keywords", "organizations", "pages", "google_organizations")
 MAX_RUN_CAP = 1.00       # per Apify run
 MAX_SCAN_CAP = 2.00      # all runs in one scan
 PAGES_PER_RUN = 20       # actor limit for pageUrls
@@ -33,13 +33,16 @@ PAGES_PER_RUN = 20       # actor limit for pageUrls
 @dataclass
 class Subset:
     name: str
-    kind: str                         # keywords | organizations | pages
+    kind: str                         # keywords | organizations | pages | google_organizations
     max_charge_usd: float
     input: dict
-    competitor: bool | None = None    # organizations only
+    competitor: bool | None = None    # organizations / google_organizations only
     notes_contains: list[str] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
     pages: list[str] = field(default_factory=list)
+    actor: str | None = None          # overrides apify.actor (Google subsets use a different actor)
+    lookback_days: int = 7            # google_organizations: ads shown in the last N days
+    poll_timeout_minutes: int | None = None
 
     @property
     def education_filter(self) -> bool:
@@ -129,8 +132,8 @@ def load_config(path: str | Path = "config.yaml") -> Config:
 
 def _runs(sub: Subset) -> int | None:
     """Apify runs a subset needs, when known without asking Notion."""
-    if sub.kind == "keywords":
-        return 1
+    if sub.kind in ("keywords", "google_organizations"):
+        return 1      # the Google actor takes every domain in one run
     if sub.kind == "pages":
         return -(-len(sub.pages) // PAGES_PER_RUN)
     return None
@@ -149,6 +152,9 @@ def _subset(name: str, d: dict) -> Subset:
         notes_contains=[str(x) for x in d.get("notes_contains") or []],
         names=[str(x) for x in d.get("names") or []],
         pages=[str(x) for x in d.get("pages") or []],
+        actor=d.get("actor"),
+        lookback_days=int(d.get("lookback_days", 7)),
+        poll_timeout_minutes=int(d["poll_timeout_minutes"]) if d.get("poll_timeout_minutes") else None,
     )
     if kind == "keywords" and not sub.input.get("searchQueries"):
         raise ValueError(f"subset {name!r}: keywords subsets need input.searchQueries")
@@ -156,6 +162,13 @@ def _subset(name: str, d: dict) -> Subset:
         raise ValueError(f"subset {name!r}: pages subsets need a pages list")
     if kind != "keywords" and "searchQueries" in sub.input:
         raise ValueError(f"subset {name!r}: searchQueries only belongs in keywords subsets")
+    if kind == "google_organizations":
+        if not sub.actor:
+            raise ValueError(f"subset {name!r}: google_organizations subsets need an actor")
+        if not 1 <= sub.lookback_days <= 31:
+            raise ValueError(f"subset {name!r}: lookback_days must be 1-31")
+        if not isinstance(sub.input.get("resultsLimit"), int) or sub.input["resultsLimit"] < 1:
+            raise ValueError(f"subset {name!r}: set input.resultsLimit (ads per domain) so a run can't grow unbounded")
     return sub
 
 

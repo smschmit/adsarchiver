@@ -1,6 +1,6 @@
 # Ads Archiver
 
-This saves competitor education ads from the Meta Ad Library into the Notion **Competitor Ad Archive**, on a schedule you set in `config.yaml`. Each ad gets its full text and permanent copies of its images and video. Each run adds a summary row to **Ad Scan Runs** in Notion. For account checks, that row's page body lists every page checked and how many active ads it had.
+This saves competitor education ads from the Meta Ad Library and the Google Ads Transparency Center into the Notion **Competitor Ad Archive**, on a schedule you set in `config.yaml`. Each ad gets its full text and permanent copies of its images and video. Each run adds a summary row to **Ad Scan Runs** in Notion. For account checks, that row's page body lists every page checked and how many active ads it had.
 
 There's no AI in this job. It costs only the Apify runs, each one hard-capped. All Meta ad scraping happens here. Claude's scheduled tasks read what this saved and write the analysis.
 
@@ -57,7 +57,12 @@ The subsets you can check:
 | `keyword_search` | The daily search terms across all advertisers, filtered to education ads | 1 (cap $0.40) |
 | `all_competitors` | Every Organizations row with **Competitor** ticked and a Facebook URL | 1 per 20 pages (cap $0.25 each) |
 | `core_watchlist` | Competitors whose Notes say "Metricool watchlist" and "Core" | 1 per 20 pages |
+| `google_competitors` | Google ads for every Organizations row with **Competitor** ticked and a **Website**, shown in the last 7 days | 1 for all domains (cap $0.75) |
 | any you add | `kind: organizations` narrowed by `competitor`, `notes_contains` or `names`; or `kind: pages` with a list of Facebook URLs | 1 per 20 pages |
+
+The **Weekly competitors** scan checks both `all_competitors` (Meta) and `google_competitors` (Google) in the same run, Sunday 9:13am ET.
+
+Google ads are matched to their Organizations row by website domain, so ads placed by franchisees, founders or agencies still link to the right competitor. The Google account name is kept in Notes. Status at Capture is Active if Google last showed the ad in the week before the run. Many Google search ads only exist as a picture, so the scan reads the text out of the image (OCR). OCR makes this run slow, about an hour for 300 ads, and can misread map-style ads. Images are uploaded like Meta media. For video ads only the thumbnail is uploaded (Google's video links only work for the scraper itself), with the YouTube link in Notes when there is one.
 
 Ads from account subsets are all archived (they're accounts you picked). Only the blocklist applies to them. The education filter applies only to keyword search.
 

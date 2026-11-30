@@ -19,7 +19,7 @@ Today Claude does the scrape, download, upload and row creation by hand. That ca
 
 - Any UI. Notion is the UI.
 - Analysis, summaries, notifications to Stephanie (stays with the Claude scheduled task).
-- Non-Meta ad sources (Google, TikTok).
+- Non-Meta ad sources other than Google (TikTok). Google Ads Transparency was added Nov 30 2026 as the `google_organizations` subset kind.
 - Editing or deleting existing Notion rows. The app only creates rows.
 
 ## 2. Architecture

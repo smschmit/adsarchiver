@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
-Format = Literal["Video", "Image", "Carousel"]
+Format = Literal["Video", "Image", "Carousel", "Text"]
 
 
 @dataclass
@@ -31,6 +31,9 @@ class Ad:
     media: list[MediaRef]
     collation_id: str | None = None
     collation_count: int = 1
+    source: str = "meta"                 # meta | google
+    org_page_id: str | None = None       # Organizations row, when the source already knows it (Google)
+    status: str = "Active"               # Status at Capture
 
     # Filled in later in the pipeline
     tags: list[str] = field(default_factory=list)
@@ -51,6 +54,7 @@ class OrgRow:
     facebook_url: str | None
     competitor: bool = False
     notes: str = ""
+    website: str | None = None
 
 
 @dataclass
