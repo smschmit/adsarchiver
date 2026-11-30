@@ -26,6 +26,23 @@ scans:
     check: [all_competitors]
     until: 2026-11-30
 
+  # Every 12 hours, Sat Nov 28 7:23pm ET through Tue Dec 1 7:23pm ET (7 runs).
+  # Three crons because a cron can't span a month boundary with different hours.
+  - name: 12-hour competitors (Nov)
+    when: "23 0,12 29-30 11 *"      # Sat Nov 28 7:23pm ET to Mon Nov 30 7:23am ET
+    check: [all_competitors]
+    until: 2026-12-01
+
+  - name: 12-hour competitors (Dec 1)
+    when: "23 0,12 1 12 *"          # Mon Nov 30 7:23pm ET, Tue Dec 1 7:23am ET
+    check: [all_competitors]
+    until: 2026-12-01
+
+  - name: 12-hour competitors (last)
+    when: "23 0 2 12 *"             # Tue Dec 1 7:23pm ET (last run)
+    check: [all_competitors]
+    until: 2026-12-01
+
 # ---------------------------------------------------------------------------
 # SUBSETS: named groups of accounts a scan can check. Add new ones any time.
 #

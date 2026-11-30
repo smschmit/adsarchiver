@@ -7,6 +7,9 @@ on:
     - cron: "17 11 * * *"     # Daily keyword search, 6:17am ET
     - cron: "13 14 * * 0"     # Weekly competitors (Meta + Google), Sun 9:13am ET
     - cron: "13 14 30 11 *"   # Cyber Monday competitors, Nov 30 9:13am ET
+    - cron: "23 0,12 29-30 11 *"  # 12-hour competitors (Nov), 7:23am/pm ET
+    - cron: "23 0,12 1 12 *"      # 12-hour competitors (Dec 1)
+    - cron: "23 0 2 12 *"         # 12-hour competitors (last), Tue Dec 1 7:23pm ET
   # GitHub often starts the schedule above hours late. An outside scheduler can start the same
   # scans on time with workflow_dispatch and the "when" input (see README, "Running on time").
   # Whichever arrives second sees that day's Ad Scan Runs row and does nothing, so the GitHub
