@@ -29,7 +29,7 @@ def test_workflow_schedule_matches_config(cfg):
 
 def test_select_scan(cfg):
     assert select_scan(cfg).name == "Daily keyword search"
-    assert select_scan(cfg, when="13 14 * * 0").check == ["all_competitors"]
+    assert select_scan(cfg, when="13 14 * * 0").check == ["all_competitors", "google_competitors"]
     assert select_scan(cfg, name="weekly COMPETITORS").when == "13 14 * * 0"
     assert select_scan(cfg, name="Cyber Monday competitors").until == date(2026, 11, 30)
     with pytest.raises(ValueError):

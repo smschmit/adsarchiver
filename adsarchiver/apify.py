@@ -17,6 +17,10 @@ FIELDS = ",".join([
     "startDate", "title", "bodyText", "linkUrl", "ctaText", "displayFormat", "collationId",
     "collationCount", "platforms", "videoUrls", "videoPreviewUrls", "imageUrls",
 ])
+GOOGLE_FIELDS = ",".join([
+    "creativeId", "advertiserId", "advertiserName", "adLibraryUrl", "format", "firstShown", "lastShown",
+    "previewUrl", "startUrl", "variations",
+])
 TERMINAL = {"SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"}
 
 
@@ -66,12 +70,13 @@ class Apify:
             status_message=run.get("statusMessage"),
         )
 
-    def dataset_items(self, dataset_id: str, page_size: int = 250) -> list[dict]:
+    def dataset_items(self, dataset_id: str, page_size: int = 250, fields: str | None = FIELDS) -> list[dict]:
         items, offset = [], 0
         while True:
-            r = request(self.s, "GET", f"{API}/datasets/{dataset_id}/items",
-                        params={"clean": 1, "format": "json", "fields": FIELDS,
-                                "limit": page_size, "offset": offset})
+            params = {"clean": 1, "format": "json", "limit": page_size, "offset": offset}
+            if fields:
+                params["fields"] = fields
+            r = request(self.s, "GET", f"{API}/datasets/{dataset_id}/items", params=params)
             page = r.json()
             items.extend(page)
             if len(page) < page_size:

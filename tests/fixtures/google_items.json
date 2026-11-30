@@ -1,0 +1,206 @@
+[
+ {
+  "advertiserName": "Advantage Testing, Inc.",
+  "creativeId": "CR00003334423630053377",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR03970826337509179393/creative/CR00003334423630053377",
+  "format": "TEXT",
+  "firstShown": "2025-01-06T12:22:37.021Z",
+  "lastShown": "2026-11-29T21:49:35.715Z",
+  "startUrl": "https://adstransparency.google.com/?domain=advantagetesting.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/6297384974999265423"
+   },
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/7293560053262521401"
+   },
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/12979956808436664071"
+   },
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/10089916818822165131"
+   },
+   {
+    "description": "Personalized high school tutoring to build confidence and improve academic performance.",
+    "headline": "Highly Qualified HS Tutors"
+   },
+   {
+    "description": "Master school with Advantage Testing. Proven results and tailored tutoring you can trust.",
+    "headline": "High School Tutors"
+   }
+  ],
+  "previewUrl": "https://tpc.googlesyndication.com/archive/simgad/6297384974999265423"
+ },
+ {
+  "advertiserName": "Cardinal Education",
+  "creativeId": "CR03421025478004178945",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR08701651879689453569/creative/CR03421025478004178945",
+  "format": "VIDEO",
+  "firstShown": "2025-02-02T16:26:04.681Z",
+  "lastShown": "2026-11-29T08:15:03.734Z",
+  "startUrl": "https://adstransparency.google.com/?domain=cardinaleducation.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "clickUrl": "https://cardinaleducation.com/how-to-get-into-menlo-school/menlo-school/admissions",
+    "headline": "Get Into Your Dream School",
+    "videoUrl": "https://www.youtube.com/watch?v=tjr287EH3FU"
+   },
+   {
+    "clickUrl": "https://cardinaleducation.com/how-to-get-into-menlo-school/menlo-school/admissions",
+    "headline": "Private Admissions Consultants",
+    "videoUrl": "https://www.youtube.com/watch?v=tjr287EH3FU"
+   },
+   {
+    "clickUrl": "https://cardinaleducation.com/how-to-get-into-menlo-school/menlo-school/admissions",
+    "headline": "1-on-1 College Counseling",
+    "videoUrl": "https://www.youtube.com/watch?v=tjr287EH3FU"
+   },
+   {
+    "clickUrl": "https://cardinaleducation.com/how-to-get-into-menlo-school/menlo-school/admissions",
+    "headline": "Your College Admissions Mentor",
+    "videoUrl": "https://www.youtube.com/watch?v=tjr287EH3FU"
+   },
+   {
+    "clickUrl": "https://cardinaleducation.com/how-to-get-into-menlo-school/menlo-school/admissions",
+    "headline": "Your College Admissions Mentor",
+    "videoUrl": "https://www.youtube.com/watch?v=tjr287EH3FU"
+   }
+  ],
+  "previewUrl": "https://i.ytimg.com/vi/tjr287EH3FU/hqdefault.jpg"
+ },
+ {
+  "advertiserName": "Cardinal Education",
+  "creativeId": "CR05999194771271188481",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR08701651879689453569/creative/CR05999194771271188481",
+  "format": "TEXT",
+  "firstShown": "2021-12-08T07:04:13.365Z",
+  "lastShown": "2026-11-29T07:48:44.799Z",
+  "startUrl": "https://adstransparency.google.com/?domain=cardinaleducation.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/437353009823655225"
+   },
+   {
+    "description": "Cardinal Education Is A Trusted Expert In Independent School Admissions Consulting",
+    "headline": "<dynamically generated based on landing page content>"
+   }
+  ],
+  "previewUrl": "https://tpc.googlesyndication.com/archive/simgad/437353009823655225"
+ },
+ {
+  "advertiserName": "Critical Point Test Prep",
+  "creativeId": "CR07069706736914923521",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR15702988818925748225/creative/CR07069706736914923521",
+  "format": "TEXT",
+  "firstShown": "2026-04-17T21:21:44.576Z",
+  "lastShown": "2026-11-06T22:04:36.247Z",
+  "startUrl": "https://adstransparency.google.com/?domain=criticalpointprep.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/13024771359078467849"
+   }
+  ],
+  "previewUrl": "https://tpc.googlesyndication.com/archive/simgad/13024771359078467849"
+ },
+ {
+  "advertiserName": "Compass Education Group, LLC",
+  "creativeId": "CR13662684061162799105",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR02645213363390382081/creative/CR13662684061162799105",
+  "format": "TEXT",
+  "firstShown": "2024-08-26T21:55:12.452Z",
+  "lastShown": "2026-11-30T00:07:16.454Z",
+  "startUrl": "https://adstransparency.google.com/?domain=compassprep.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "body": "4.5(21)\nTutoring service\nNew York\n\nLarger map and additional images now available\n\n\n\n\n\nCall\nWebsite\nDirections\n\n\u2066Small Group ACT Prep Classes - Top 1% ACT Instructors - 4.8* - Small-group ACT classes. Diagnostics reveal trap answers, timing gaps & percentile rank.\u2069\n\n\u2066Services\u2069\u2066: Academic Coaching, Act Course, Act Practice Test, Act Prep, Act Preparation, Act Science, Act Tutoring, Act Writing, Advanced Courses, Ap Classes, Ap Courses, Ap Exam Tutoring, Ap Tutoring Sessions, Center Tutoring, College Admission Counseling, College Admissions Testing, College Entrance Exams, College Guidance, Curriculum Development, Custom Programs, Custom Tutoring Sessions, Diagnostic Assessment, Diagnostic Testing, Educational Support, Educational Testing, Fitness Classes, High School Academic Tutoring, Hspt Preparation, In-Home Tutoring, Individualized Instruction, Individualized Plan, Individualized Tutoring, Isee Prep, K-12 Educational, Local Tutoring, Math Class, Math Tutoring, Mentorship Program, One-On-One Tutoring Sessions, Online Learning, Online Practice Test, Online Test Prep, Online Tutoring Program, Organizational Coaching, Personalized Programs, Practice Exams, Private Tutoring, Proctored Practice Testing, Sat Prep Class, Sat Preparation, Sat Subject Tests, Sat Tutor, School Classes, School Support, Science Tutor, Secondary School Admission Tests, Software Development, Spanish Tutoring, Standardized Test Prep, Summer Enrichment Program, Test Prep Plan, Test Prep Tutoring, Test Preparation Program, Training Program, Tutoring All Subjects, Tutoring Businesses, Undergraduate Classes, Virtual Tutoring\u2069",
+    "headline": "Compass Education Group - New York",
+    "imageUrl": "data:image/gif;base64,R0lGODlhAQABAIAAAP///////yH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+   },
+   {
+    "body": "Small-group ACT classes. Diagnostics reveal trap answers, timing gaps &amp; percentile rank.",
+    "clickUrl": "www.compassprep.com/classes/act",
+    "description": "Small-group ACT classes. Diagnostics reveal trap answers, timing gaps &amp; percentile rank.",
+    "headline": "Small Group ACT Prep Classes - Top 1% ACT Instructors - 4.8*"
+   },
+   {
+    "description": "Licensed Provider of Official ACT* Content",
+    "headline": "Small Group ACT Prep Classes"
+   },
+   {
+    "description": "Small-group ACT classes. Diagnostics reveal trap answers, timing gaps & percentile rank.",
+    "headline": "Small Group ACT Prep Classes"
+   }
+  ],
+  "previewUrl": null
+ },
+ {
+  "advertiserName": "Eureka Workshop LLC DBA Einstein's Workshop",
+  "creativeId": "CR00078776924343631873",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR00835915844004347905/creative/CR00078776924343631873",
+  "format": "IMAGE",
+  "firstShown": "2025-11-20T23:20:32.034Z",
+  "lastShown": "2026-11-29T05:21:48.011Z",
+  "startUrl": "https://adstransparency.google.com/?domain=einsteinsworkshop.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/16418386681718812710"
+   }
+  ],
+  "previewUrl": "https://tpc.googlesyndication.com/archive/simgad/16418386681718812710"
+ },
+ {
+  "advertiserName": "Outschool, Inc.",
+  "creativeId": "CR04976357784426643457",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR13651828428242944001/creative/CR04976357784426643457",
+  "format": "VIDEO",
+  "firstShown": "2026-09-22T17:56:41.029Z",
+  "lastShown": "2026-11-30T02:23:24.724Z",
+  "startUrl": "https://adstransparency.google.com/?domain=outschool.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [],
+  "previewUrl": null
+ },
+ {
+  "advertiserName": "Susana Lezcano Matias",
+  "creativeId": "CR04806190939640954881",
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR12755817333113487361/creative/CR04806190939640954881",
+  "format": "VIDEO",
+  "firstShown": "2026-07-21T20:31:07.308Z",
+  "lastShown": "2026-11-30T03:25:59.116Z",
+  "startUrl": "https://adstransparency.google.com/?domain=outschool.com&region=US&start-date=2026-10-31&end-date=2026-11-30",
+  "variations": [
+   {
+    "clickUrl": "https://outschool.com/teachers/spanishthefunway",
+    "description": "Rated 4.8 by busy parents like you. Give your child real Spanish skills in just 30 fun m\u2026",
+    "headline": "Rated 4.8 by busy parents like you. Give",
+    "videoUrl": "https://www.youtube.com/watch?v=akgQJQgK3Ic"
+   },
+   {
+    "clickUrl": "https://outschool.com/teachers/spanishthefunway",
+    "cta": "Book now",
+    "description": "Rated 4.8 by busy parents like you. Give your child real Spanish skills in just 30 fun m\u2026",
+    "headline": "Rated 4.8 by busy parents like you. Give",
+    "videoUrl": "https://www.youtube.com/watch?v=akgQJQgK3Ic"
+   }
+  ],
+  "previewUrl": "https://i.ytimg.com/vi/akgQJQgK3Ic/hqdefault.jpg"
+ },
+ {
+  "adLibraryUrl": "https://adstransparency.google.com/advertiser/AR16540773343071043585/creative/CR07056685151987695617",
+  "advertiserId": "AR16540773343071043585",
+  "advertiserName": "Prepped and Polished",
+  "creativeId": "CR07056685151987695617",
+  "format": "TEXT",
+  "firstShown": "2026-02-02T00:00:00.000Z",
+  "lastShown": "2026-11-28T00:00:00.000Z",
+  "previewUrl": "https://tpc.googlesyndication.com/archive/simgad/14434199881339728791",
+  "startUrl": "https://adstransparency.google.com/?domain=preppedandpolished.com&region=US",
+  "variations": [
+   {
+    "imageUrl": "https://tpc.googlesyndication.com/archive/simgad/14434199881339728791",
+    "clickUrl": "https://www.preppedandpolished.com/",
+    "headline": "Boston Tutoring - Increase ACT, SAT Test Scores",
+    "description": "P Prepped and Polished Expert one-to-one tutoring, Sat/act/isee/ssat test prep, executive function coaching, and college admissions guidance."
+   }
+  ]
+ }
+]
